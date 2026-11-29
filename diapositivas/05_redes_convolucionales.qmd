@@ -2,7 +2,7 @@
 title: "Redes neuronales convolucionales y autocodificadores"
 subtitle: "Cómo «ve» una red neuronal"
 author: "Edith Natalia Villegas García · ICTP"
-description: "Convolución, filtros, agrupamiento (pooling), arquitecturas clásicas, qué aprenden las redes convolucionales (interpretabilidad), ejemplos adversarios, autocodificadores, conjuntos de datos, ética y aplicaciones."
+description: "Convolución, filtros, agrupamiento (pooling), qué aprenden las redes convolucionales (interpretabilidad), ejemplos adversarios, autocodificadores, conjuntos de datos, ética y aplicaciones."
 ---
 
 ```{python}
@@ -61,7 +61,7 @@ Esta foto: 270 × 360 píxeles × 3 colores = **291 600 números**. Una foto de 
 ## ¿Por qué no usar un perceptrón multicapa? {.compacta}
 
 :::: {.columns}
-::: {.column width="52%"}
+::: {.column width="47%"}
 ```{python}
 # Revolver los píxeles con una permutación fija: para un perceptrón multicapa ambas imágenes son igual de fáciles
 peq = np.asarray(Image.open("img/foto_convolucion.jpg").convert("RGB").resize((96, 72)))
@@ -75,62 +75,77 @@ for c, z in [(1, peq), (2, revuelta)]:
     fig.update_xaxes(visible=False, row=1, col=c)
 fig.update_layout(margin=dict(l=0, r=0, t=40, b=0))
 fig.update_annotations(font_size=17)
-mostrar(fig, 760, 320)
+mostrar(fig, 720, 300)
 ```
 
 ::: {.muy-pequeno}
 Un perceptrón multicapa ve una lista de 20 736 números: para él, **las dos imágenes son igual de fáciles** de aprender. Nosotros ya no reconocemos la de la derecha.
 :::
-:::
-::: {.column width="48%"}
-```{python}
-# Esquema de una «célula simple» de la corteza visual primaria (V1): campo receptivo con una franja
-# excitadora (+) entre dos inhibidoras (−); responde a barras con su orientación.
-fig = go.Figure()
-angulos = [0, 45, 90, 135]
-n_picos = [14, 5, 0, 5]
-rng_e = np.random.default_rng(3)
-for k, (ang, n) in enumerate(zip(angulos, n_picos)):
-    cx = k * 3.0
-    fig.add_shape(type="circle", x0=cx - 1.1, x1=cx + 1.1, y0=-1.1, y1=1.1, line=dict(color=GRIS, width=2, dash="dot"),
-                  fillcolor="white")
-    for dx, signo, color in [(-0.55, "−", ABETO), (0, "+", CORAL_OSCURO), (0.55, "−", ABETO)]:
-        for dy in (-0.6, 0, 0.6):
-            fig.add_annotation(x=cx + dx, y=dy, text=f"<b>{signo}</b>", showarrow=False, font=dict(size=17, color=color))
-    t = np.radians(ang)
-    dxl, dyl = 1.0 * np.sin(t), 1.0 * np.cos(t)
-    fig.add_shape(type="line", x0=cx - dxl, y0=-dyl, x1=cx + dxl, y1=dyl, line=dict(color=mezclar(PISTACHO, 0.15), width=12),
-                  opacity=0.75)
-    # tren de pulsos (espigas)
-    tiempos = np.sort(rng_e.uniform(cx - 1.2, cx + 1.2, n))
-    for tt in tiempos:
-        fig.add_shape(type="line", x0=tt, x1=tt, y0=-2.05, y1=-1.55, line=dict(color=PAVO_REAL, width=2))
-    fig.add_shape(type="line", x0=cx - 1.3, x1=cx + 1.3, y0=-2.05, y1=-2.05, line=dict(color=ARTICO, width=1))
-    fig.add_annotation(x=cx, y=1.45, text=f"barra a {ang}°", showarrow=False, font=dict(size=15, color=GRIS))
-fig.add_annotation(x=-1.55, y=0, text="campo<br>receptivo", showarrow=False, xanchor="right", font=dict(size=14, color=GRIS))
-fig.add_annotation(x=-1.55, y=-1.8, text="respuesta", showarrow=False, xanchor="right", font=dict(size=14, color=GRIS))
-fig.update_layout(xaxis=dict(visible=False, range=[-3.1, 10.4]), yaxis=dict(visible=False, range=[-2.3, 1.7], scaleanchor="x"),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
-mostrar(fig, 720, 260)
-```
 
-::: {.muy-pequeno}
-Esquema de una «célula simple» de la corteza visual: dispara muchos pulsos cuando la barra coincide con la orientación de su franja excitadora (+), y casi nada si está girada. Basado en Hubel y Wiesel (1962), *J. Physiol.* 160, 106–154.
-:::
-:::
-::::
-
-:::: {.columns}
-::: {.column width="52%"}
 ::: {.incremental .pequeno}
 - **Demasiados parámetros:** una imagen de 1000×1000×3 conectada a 1000 neuronas = **3 000 millones** de pesos en la primera capa
 - **Ignora la geometría:** si revolvemos los píxeles (siempre de la misma forma), un perceptrón aprende igual de bien. ¡No sabe qué píxeles son vecinos!
 - **No reutiliza lo aprendido:** un detector de "ojo" arriba a la izquierda no sirve abajo a la derecha
 :::
 :::
-::: {.column width="48%"}
-::: {.definicion .pequeno}
-**Inspiración biológica:** Hubel y Wiesel (1959–1962, Nobel 1981) descubrieron que las neuronas de la corteza visual responden a **bordes con cierta orientación** en una **región pequeña** del campo visual (*campo receptivo*), y que se organizan en **jerarquías**. → Neocognitrón (Fukushima, 1980) → redes convolucionales (LeCun *et al.*, 1989)
+::: {.column width="53%"}
+[La alternativa: filtros pequeños que recorren la imagen]{.titulo-tarjeta}
+
+```{python}
+# Un filtro «ojo» y cuatro filtros de barras orientadas, aplicados a una cara.
+# Foto: Eileen Collins (NASA, dominio público); es la imagen «astronaut» que viene con scikit-image.
+from scipy.ndimage import gaussian_filter, uniform_filter
+cara = np.asarray(Image.open("img/cara_astronauta.jpg").convert("L").resize((85, 80), Image.LANCZOS), dtype=float) / 255
+# Suavizar un poco y normalizar el contraste local: cada píxel se compara con su vecindario 9×9, así la respuesta
+# no depende de qué tan iluminada esté cada zona (sin esto, el borde oscuro del traje compite con los ojos)
+suave = gaussian_filter(cara, 1.3)
+media = uniform_filter(suave, 9)
+cara_n = (suave - media) / (np.sqrt(np.maximum(uniform_filter(suave ** 2, 9) - media ** 2, 0)) + 0.05)
+# Filtro «ojo» de 7×13: promedio de los dos ojos de la foto y de sus reflejos, para no favorecer a ninguno
+ojo_i, ojo_d = cara[36:43, 26:39], cara[37:44, 47:60]
+filtro_ojo = (ojo_i + ojo_i[:, ::-1] + ojo_d + ojo_d[:, ::-1]) / 4
+
+
+def barra(angulo, n=9, lam=6.0, sigma=2.0):
+    """Filtro de Gabor: una barra oscura con la orientación dada entre dos franjas claras."""
+    y, x = np.mgrid[-(n // 2):n // 2 + 1, -(n // 2):n // 2 + 1]
+    t = np.radians(angulo)
+    d = x * np.sin(t) + y * np.cos(t)              # distancia a la barra (las filas crecen hacia abajo)
+    return -np.cos(2 * np.pi * d / lam) * np.exp(-(x ** 2 + y ** 2) / (2 * sigma ** 2))
+
+
+# (nombre del botón, filtro, sesgo): mapa = ReLU(respuesta − sesgo), con la respuesta máxima reescalada a 1
+filtros_cara = [("ojo", filtro_ojo, 0.35)] + [(f"barra {s}", barra(a), 0.2)
+                                             for s, a in [("─", 0), ("╱", 45), ("│", 90), ("╲", 135)]]
+fig = make_subplots(rows=1, cols=3, column_widths=[0.41, 0.18, 0.41], horizontal_spacing=0.04,
+                    subplot_titles=["imagen (80×85)", "filtro", "mapa de activación"])
+fig.add_trace(go.Heatmap(z=a_uint8(cara), colorscale=GRISES, zmin=0, zmax=255, showscale=False,
+                         hovertemplate="fila %{y}, columna %{x}<br>intensidad %{z}<extra></extra>"), 1, 1)
+for i, (nombre, f, sesgo) in enumerate(filtros_cara):
+    f = f - f.mean()
+    lienzo = np.full((13, 13), np.nan)             # todos los filtros en un lienzo 13×13 para que ocupen el mismo lugar
+    r0, c0 = (13 - f.shape[0]) // 2, (13 - f.shape[1]) // 2
+    lienzo[r0:r0 + f.shape[0], c0:c0 + f.shape[1]] = f
+    lim = np.abs(f).max()
+    fig.add_trace(go.Heatmap(z=lienzo, colorscale=GRISES, zmin=-lim, zmax=lim, showscale=False, xgap=1, ygap=1,
+                             visible=(i == 0), hovertemplate="peso %{z:.2f}<extra></extra>"), 1, 2)
+    r = correlate2d(cara_n, f, mode="same", boundary="symm")
+    mapa = np.maximum(r / r.max() - sesgo, 0) / (1 - sesgo)
+    fig.add_trace(go.Heatmap(z=mapa, colorscale=SECUENCIAL, zmin=0, zmax=1, showscale=False, visible=(i == 0),
+                             hovertemplate="fila %{y}, columna %{x}<br>activación %{z:.2f}<extra></extra>"), 1, 3)
+botones = [dict(label=n, method="update", args=[{"visible": [True] + [j // 2 == i for j in range(2 * len(filtros_cara))]}])
+           for i, (n, _, _) in enumerate(filtros_cara)]
+for c in (1, 2, 3):
+    fig.update_yaxes(autorange="reversed", visible=False, scaleanchor=f"x{'' if c == 1 else c}", row=1, col=c)
+    fig.update_xaxes(visible=False, row=1, col=c)
+fig.update_layout(updatemenus=[dict(type="buttons", direction="right", buttons=botones, x=0, y=1.25, xanchor="left",
+                                    font=dict(size=17), bgcolor="white")], margin=dict(t=95, l=0, r=0, b=0))
+fig.update_annotations(font_size=17)
+mostrar(fig, 820, 400)
+```
+
+::: {.muy-pequeno}
+Un **filtro** es una matriz pequeña de pesos que se parece al patrón que busca. El filtro **ojo** (el promedio de los dos ojos de la foto) recorre toda la cara y se activa **en los dos ojos**: el mismo detector sirve en cualquier posición. Las **barras** responden a líneas oscuras con su orientación. *Foto: Eileen Collins, NASA, dominio público.*
 :::
 :::
 ::::
@@ -464,30 +479,6 @@ Muchos errores son **ambiguos** incluso para humanos.
 
 ::: {.credito}
 Wang, Z. J. *et al.* (2020). CNN Explainer: Learning Convolutional Neural Networks with Interactive Visualization. *IEEE TVCG*. Hagan clic en cualquier neurona para ver la convolución. [Abrir en otra pestaña](https://poloclub.github.io/cnn-explainer/).
-:::
-
-## Arquitecturas famosas
-
-```{python}
-arqs = [(1998, "LeNet-5", 6e4, "dígitos de cheques bancarios"), (2012, "AlexNet", 6e7, "GPU + ReLU + dropout; gana ImageNet"),
-        (2014, "VGG-16", 1.38e8, "muchas capas 3×3"), (2014, "GoogLeNet", 6.8e6, "módulos Inception"),
-        (2015, "ResNet-152", 6e7, "conexiones residuales: ¡152 capas!"), (2015, "U-Net", 3.1e7, "segmentación de imágenes médicas"),
-        (2019, "EfficientNet-B7", 6.6e7, "escalar ancho/profundidad/resolución"), (2020, "Vision Transformer", 8.6e7, "atención en vez de convolución"),
-        (2022, "ConvNeXt", 8.9e7, "convoluciones modernizadas")]
-fig = go.Figure(go.Scatter(x=[a[0] for a in arqs], y=[a[2] for a in arqs], mode="markers+text", text=[a[1] for a in arqs],
-                           textposition=["top center", "top center", "top center", "bottom center", "middle right", "bottom center",
-                                         "bottom center", "top center", "middle right"],
-                           textfont=dict(size=17), customdata=[a[3] for a in arqs],
-                           marker=dict(size=18, color=[PISTACHO if "Transformer" in a[1] else ABETO for a in arqs],
-                                       line=dict(color="white", width=2)),
-                           hovertemplate="<b>%{text}</b> (%{x})<br>%{customdata}<br>%{y:.2s} parámetros<extra></extra>"))
-fig.update_layout(yaxis=dict(type="log", title="parámetros", exponentformat="SI", range=[4.3, 8.6]),
-                  xaxis=dict(title=None, range=[1995, 2025.5]), showlegend=False)
-mostrar(fig, 1400, 520)
-```
-
-::: {.pequeno}
-Aplicaciones: diagnóstico por imagen (U-Net), autos autónomos, clasificación de galaxias, "imágenes" de chorros de partículas en el LHC, detección de enfermedades en hojas de café (p. ej. el conjunto de datos RoCoLe, Ecuador, 2019), conteo de animales en fotos de cámaras trampa…
 :::
 
 # ¿Qué aprenden las redes convolucionales? {background-color="#053229" .seccion}
@@ -886,18 +877,28 @@ LeCun *et al.* (1998); Cohen *et al.* (2017) EMNIST; Xiao *et al.* (2017); Yang 
 ::: {.column width="56%" .texto-etica}
 [Artistas sin consentimiento]{.titulo-tarjeta}
 
-- LAION-5B se armó **descargando imágenes de internet** sin pedir permiso: obras de artistas, fotos de bancos de imágenes, incluso fotos médicas privadas
-- Los generadores de imágenes imitan el **estilo** de artistas vivos que nunca dieron su consentimiento ni reciben pago
+- LAION-5B: imágenes **descargadas de internet sin permiso** (arte, fotos de stock, hasta fotos médicas)
+- Los generadores imitan el **estilo** de artistas que no dieron su consentimiento ni reciben pago
+
+::: {.pares-estilo}
+![](img/etica_sombrero_ghibli.png){fig-alt="Hombre con sombrero de paja generado por IA al estilo de Studio Ghibli"}
+
+![](img/etica_sombrero_van_gogh.png){fig-alt="Hombre con sombrero de paja generado por IA al estilo de Van Gogh"}
+
+«estilo Studio Ghibli»
+
+«estilo Van Gogh»
+:::
 
 [Demandas por derechos de autor]{.titulo-tarjeta}
 
-- **Andersen y otros vs. Stability AI, Midjourney y DeviantArt** (EE. UU., 2023): demanda colectiva de artistas, sigue en curso
-- **Getty Images vs. Stability AI** (EE. UU. y Reino Unido, 2023): millones de fotos usadas, ¡a veces con la marca de agua visible en las imágenes generadas!
+- **Andersen *et al.* vs. Stability AI, Midjourney y DeviantArt**
+- **Getty Images vs. Stability AI**
 
 [Tus fotos en redes sociales]{.titulo-tarjeta}
 
-- **Clearview AI** extrajo decenas de miles de millones de fotos de redes sociales para un buscador de caras vendido a la policía; multas de 20–30 millones de euros en Europa
-- Meta entrena sus modelos con publicaciones **públicas** de Facebook e Instagram
+- **Clearview AI**: buscador de caras armado con fotos de redes sociales
+- **Meta** entrena con publicaciones públicas de Facebook e Instagram
 :::
 ::: {.column width="44%"}
 [Sesgo en el reconocimiento facial]{.titulo-tarjeta}
@@ -918,13 +919,13 @@ mostrar(fig, 660, 380)
 ```
 
 ::: {.pequeno}
-Los datos de entrenamiento tenían **pocas** caras de piel oscura. En EE. UU., varias personas afroamericanas fueron **arrestadas por error** por un reconocimiento facial equivocado (p. ej. Robert Williams, Detroit, 2020).
+**Pocas** caras de piel oscura en los datos → personas **arrestadas por error** en EE. UU. (p. ej. Robert Williams, 2020).
 :::
 :::
 ::::
 
 ::: {.credito}
-Buolamwini, J. & Gebru, T. (2018). Gender Shades. *FAT\**. · Grother, P. *et al.* (2019). NIST FRVT Part 3: Demographic Effects. · Andersen v. Stability AI, N.D. Cal. 3:23-cv-00201 · Getty Images v. Stability AI (D. Del. 2023; High Court of England and Wales 2023).
+Buolamwini, J. & Gebru, T. (2018). Gender Shades. *FAT\**. · Retratos generados por IA con la misma descripción, cambiando solo el estilo.
 :::
 
 ## Aplicaciones {.compacta}
