@@ -2,11 +2,13 @@
 title: "Transformers y modelos de lenguaje"
 subtitle: "Cómo funcionan ChatGPT, Claude y Gemini por dentro"
 author: "Edith Natalia Villegas García · ICTP"
-description: "Modelos de lenguaje, tokens, vectores de palabras (rey − hombre + mujer, días y meses en círculo), modelado enmascarado y del siguiente token, atención, el transformer, interpretabilidad y arquitecturas alternativas (RNN, Mamba)."
+description: "Modelos de lenguaje, tokens y diccionario, vectores de palabras, modelado enmascarado y del siguiente token, atención y la arquitectura transformer (interactiva), ADN y proteínas, interpretabilidad interactiva (conceptos y control), RNN y Mamba, y modelos notables."
 ---
 
 ```{python}
 from graficas import *
+from diagramas_lenguaje import (html_absorbe, svg_mezcla_atencion, svg_arquitectura, html_transformer_interactivo,
+                                html_neuronas, html_dirigir, svg_adn, svg_proteina, svg_rnn, svg_mamba)
 rng = np.random.default_rng(3)
 ```
 
@@ -16,12 +18,11 @@ rng = np.random.default_rng(3)
 ::: {.column width="50%"}
 1. ¿Qué es un **modelo de lenguaje**?
 2. **Tokens**: cómo lee el texto una red neuronal
-3. **Palabras como vectores**: rey − hombre + mujer ≈ reina, y días de la semana en círculo
+3. **Palabras como vectores**
 4. Entrenar sin etiquetas: **palabra enmascarada** y **siguiente palabra**
 5. **Atención** y la arquitectura **transformer**
 6. ¿Qué pasa **dentro**? Interpretabilidad
-7. Antes y después: **RNN**, **Mamba** y otras alternativas
-8. Práctica en Colab
+7. Otras arquitecturas y **modelos notables**
 :::
 ::: {.column width="50%"}
 ::: {.definicion}
@@ -56,29 +57,43 @@ El teclado de su celular hace esto con un modelo pequeño. ChatGPT, Claude y Gem
 :::
 ::: {.column width="60%"}
 ```{python}
-gen = cargar("generacion_paso_a_paso.json")
+# Probabilidades ilustrativas; en cada paso se elige la palabra más probable (en coral)
+pasos_gen = [("el perro juega en el", ["parque", "jardín", "patio", "agua", "suelo"], [0.46, 0.21, 0.14, 0.06, 0.05]),
+             ("el perro juega en el parque", ["con", "y", ".", "todo", "mientras"], [0.38, 0.20, 0.17, 0.06, 0.05]),
+             ("el perro juega en el parque con", ["su", "una", "los", "otros", "el"], [0.44, 0.19, 0.13, 0.08, 0.06]),
+             ("el perro juega en el parque con su", ["pelota", "dueño", "amigo", "familia", "hueso"], [0.41, 0.24, 0.11, 0.07, 0.05]),
+             ("el perro juega en el parque con su pelota", [".", "roja", "favorita", "y", "nueva"], [0.52, 0.15, 0.12, 0.08, 0.04])]
 fig = go.Figure()
-titulos = []
-for k, p in enumerate(gen["pasos"]):
-    fig.add_trace(go.Bar(x=p["probs"][::-1], y=[c.replace(" ", "␣") for c in p["candidatos"]][::-1], orientation="h",
-                         marker=dict(color=[ARTICO] * 4 + [CORAL]), visible=(k == 0),
-                         text=[f"{v:.0%}" for v in p["probs"][::-1]], textposition="outside",
-                         hovertemplate="«%{y}»: %{x:.1%}<extra></extra>"))
-    titulos.append({"title.text": f"«{p['contexto']} <b>___</b>»"})
-fig.update_layout(sliders=deslizador(pasos_visibilidad(1, list(range(1, len(gen["pasos"]) + 1)), extras=titulos), prefijo="paso "),
-                  title=titulos[0]["title.text"], xaxis=dict(title="probabilidad", tickformat=".0%", range=[0, 1.1]),
-                  showlegend=False, margin=dict(l=150, t=80))
+for contexto, candidatos, probs in pasos_gen:
+    fig.add_trace(go.Bar(x=probs[::-1], y=candidatos[::-1], orientation="h", marker=dict(color=[ARTICO] * 4 + [CORAL]),
+                         visible=False, text=[f"{v:.0%}" for v in probs[::-1]], textposition="outside",
+                         hovertemplate="«%{y}»: %{x:.0%}<extra></extra>"))
+# Paso 0: solo la frase, para preguntar al grupo qué palabra sigue
+pregunta = dict(x=0.5, y=0.5, xref="paper", yref="paper", text="¿Qué palabra creen que sigue?", showarrow=False,
+                font=dict(size=34, color=ABETO))
+pasos = [dict(method="update", label="0",
+              args=[{"visible": [False] * len(pasos_gen)},
+                    {"title.text": f"«{pasos_gen[0][0]} <b>___</b>»", "annotations": [pregunta],
+                     "xaxis.visible": False, "yaxis.visible": False}])]
+for k, (contexto, _, _) in enumerate(pasos_gen):
+    pasos.append(dict(method="update", label=str(k + 1),
+                      args=[{"visible": [j == k for j in range(len(pasos_gen))]},
+                            {"title.text": f"«{contexto} <b>___</b>»", "annotations": [],
+                             "xaxis.visible": True, "yaxis.visible": True}]))
+fig.update_layout(sliders=deslizador(pasos, prefijo="paso "), title=pasos[0]["args"][1]["title.text"], annotations=[pregunta],
+                  xaxis=dict(title="probabilidad", tickformat=".0%", range=[0, 1.1], visible=False),
+                  yaxis=dict(visible=False, tickfont=dict(size=20)), showlegend=False, margin=dict(l=150, t=80))
 mostrar(fig, 900, 600)
 ```
 ::: {.credito}
-Probabilidades reales de Qwen2.5-0.5B (decodificación voraz: siempre el más probable, en coral).
+Probabilidades ilustrativas. En cada paso se elige la palabra más probable (en coral) y se agrega a la frase.
 :::
 :::
 ::::
 
 # Tokens {background-color="#053229" .seccion}
 
-## El texto se corta en *tokens*
+## El texto se corta en *tokens* {.compacta}
 
 ```{python}
 tk = cargar("tokenizacion.json")
@@ -90,28 +105,42 @@ for nombre, d in tk["tokenizadores"].items():
 display(HTML("<table style='font-size:0.95em;width:100%'>" + "".join(filas) + "</table>"))
 ```
 
-::: {.pequeno}
-- Los modelos no ven letras ni palabras: ven **tokens** (pedazos frecuentes de palabras), cada uno con un número (su *id*)
-- Un tokenizador entrenado sobre todo en inglés necesita **más tokens para el español** → más costo, menos contexto, peor desempeño: un "impuesto" lingüístico (Petrov *et al.*, 2023)
-- Por eso a los modelos les cuesta **contar letras**: ¿cuántas "r" hay en "ferrocarril"?
+
+:::: {.columns}
+::: {.column width="52%"}
+- Los modelos no leen letras ni palabras: leen **tokens**
+- Cada modelo tiene un **diccionario** fijo: cada token tiene su número (*id*)
+- Todo token está en el diccionario, pero **no siempre es una palabra**
+- En español se necesitan **más tokens** que en inglés: más costo
 :::
-
-## Pruébenlo: el *Tokenizer Playground*
-
-<iframe class="demo" data-src="https://xenova-the-tokenizer-playground.static.hf.space/index.html" height="640" loading="lazy"></iframe>
-
-::: {.credito}
-Xenova, *The Tokenizer Playground* (Hugging Face Spaces, corre en el navegador). Escriban una frase en español y en inglés y comparen tokenizadores.
+::: {.column width="48%"}
+```{python}
+qwen = next(d for nombre, d in tk["tokenizadores"].items() if nombre.startswith("Qwen"))
+piezas = sorted(set(zip(qwen["es"]["ids"], qwen["es"]["piezas"])))
+palabras_reales = {"la", "en", "está", "artificial", "Honduras", "investigación"}
+filas = []
+for i, t in piezas:
+    if t.strip() in {"La", "la", "transform", "ando", "en", "investigación", "artificial", "científ"}:
+        continue                                   # una muestra corta del diccionario
+    tipo = "signo" if t == "." else ("palabra" if t.strip() in palabras_reales else "no es una palabra")
+    color = GRIS if tipo == "no es una palabra" else ABETO
+    filas.append(f"<tr><td style='font-family:JetBrains Mono,monospace;color:{GRIS}'>{i}</td>"
+                 f"<td>{tokens_coloreados([t])}</td><td style='color:{color}'>{tipo}</td></tr>")
+display(HTML("<div style='font-size:0.62em;color:#5E7A75;margin-bottom:0.2em'><b>Un pedazo del diccionario de Qwen2.5</b> "
+             "(≈ 150 000 tokens)</div><table style='font-size:0.68em'><tr><th>id</th><th>token</th><th></th></tr>"
+             + "".join(filas) + "</table>"))
+```
 :::
+::::
 
 # Palabras como vectores {background-color="#053229" .seccion}
 
 "Conocerás una palabra por la compañía que mantiene" — J. R. Firth (1957)
 
-## De identificadores a vectores
+## De identificadores a vectores {.compacta}
 
 :::: {.columns}
-::: {.column width="50%"}
+::: {.column width="44%"}
 **Codificación *one-hot*:** cada palabra es un vector de ceros con un 1
 
 ```
@@ -120,22 +149,49 @@ gato  → [0, 0, 0, 0, 1, …, 0]
 ```
 
 Todas las palabras están **igual de lejos** entre sí.
-:::
-::: {.column width="50%"}
+
 **Vectores densos (*embeddings*):** cada palabra es un punto en un espacio de ~100–10 000 dimensiones, **aprendido** de los datos
 
 ```
 perro → [0.21, −0.43, 0.88, …]
 gato  → [0.19, −0.40, 0.91, …]   ← ¡cerca!
 ```
+:::
+::: {.column width="56%"}
+```{python}
+cubo = {"perro": (0, 0, 0), "perra": (1, 0, 0), "perros": (0, 1, 0), "perras": (1, 1, 0),
+        "gato": (0, 0, 1), "gata": (1, 0, 1), "gatos": (0, 1, 1), "gatas": (1, 1, 1)}
+fig = go.Figure()
+esquinas = list(cubo.values())
+for a in esquinas:
+    for b in esquinas:
+        if a < b and sum(abs(p - q) for p, q in zip(a, b)) == 1:      # las aristas del cubo
+            fig.add_trace(go.Scatter3d(x=[a[0], b[0]], y=[a[1], b[1]], z=[a[2], b[2]], mode="lines",
+                                       line=dict(color=ARTICO, width=5), hoverinfo="skip", showlegend=False))
+for animal, color in [(0, ABETO), (1, CORAL)]:
+    nombres = [w for w, v in cubo.items() if v[2] == animal]
+    fig.add_trace(go.Scatter3d(x=[cubo[w][0] for w in nombres], y=[cubo[w][1] for w in nombres], z=[cubo[w][2] for w in nombres],
+                               mode="markers+text", text=nombres, textposition="top center", showlegend=False,
+                               textfont=dict(size=20, color=oscurecer(color, 0.3)), marker=dict(size=10, color=color),
+                               hovertemplate="%{text}<extra></extra>"))
 
-**Hipótesis distribucional:** palabras que aparecen en contextos parecidos tienen significados parecidos.
+
+def eje(titulo, extremos):
+    return dict(title=dict(text=f"<b>{titulo}</b>", font=dict(size=18, color=ABETO)), tickvals=[0, 1], ticktext=extremos,
+                tickfont=dict(size=13, color=GRIS), range=[-0.25, 1.25], backgroundcolor="rgba(0,0,0,0)", gridcolor=REJILLA)
+
+
+fig.update_layout(scene=dict(xaxis=eje("género", ["masculino", "femenino"]), yaxis=eje("número", ["singular", "plural"]),
+                             zaxis=eje("animal", ["perro", "gato"]), camera=dict(eye=dict(x=1.6, y=-1.5, z=0.9))),
+                  margin=dict(l=0, r=0, t=0, b=0))
+mostrar(fig, 820, 560)
+```
+
+::: {.pequeno}
+Cada **eje** guarda una propiedad del significado: género, número, perro o gato… Un modelo real tiene cientos o miles de ejes, y los **aprende solo**. ¡Gírenlo!
+:::
 :::
 ::::
-
-::: {.caja .fragment}
-**word2vec** (Mikolov *et al.*, 2013) y **GloVe** (Pennington *et al.*, 2014) aprenden estos vectores prediciendo qué palabras aparecen juntas en miles de millones de palabras de texto.
-:::
 
 ## Rey − hombre + mujer ≈ reina
 
@@ -285,27 +341,6 @@ Cálculo propio: estado interno del modelo en la palabra (p. ej. "martes") dentr
 Engels, J., Michaud, E. J., Liao, I., Gurnee, W. & Tegmark, M. (2025). Not All Language Model Features Are One-Dimensionally Linear. *ICLR 2025*. arXiv:2405.14860. · Ver también Gurnee, W. & Tegmark, M. (2024). Language Models Represent Space and Time. *ICLR 2024*.
 :::
 
-## El resultado original {.compacta}
-
-:::: {.columns}
-::: {.column width="55%"}
-![Representaciones circulares de los días de la semana, los meses y los años en GPT-2 (capa 7), encontradas con autocodificadores dispersos](img/engels2024_gpt2_circulos.png){width="100%"}
-:::
-::: {.column width="45%"}
-- Engels *et al.* buscaron **grupos** de características de un autocodificador disperso (¡otra vez autocodificadores!) que se activan juntas
-- Encontraron estructuras **circulares** e irreducibles a una dimensión: días, meses, años
-- En Mistral 7B y Llama 3 8B, los modelos **usan** esos círculos para resolver aritmética modular: "dos días después del lunes es…"
-
-::: {.caja .pequeno}
-Nuestra figura anterior es una **reproducción simplificada** (promedios + PCA) con modelos pequeños, sin autocodificadores.
-:::
-:::
-::::
-
-::: {.credito}
-Figura: Engels, J., Michaud, E. J., Liao, I., Gurnee, W. & Tegmark, M. (2025). Not All Language Model Features Are One-Dimensionally Linear. *ICLR 2025*. arXiv:2405.14860, CC BY 4.0.
-:::
-
 # Entrenar sin etiquetas {background-color="#053229" .seccion}
 
 Aprendizaje autosupervisado
@@ -403,6 +438,12 @@ Probabilidades reales de Qwen2.5-0.5B. ¡Ojo! Para «La capital de Honduras es l
 # Atención y el transformer {background-color="#053229" .seccion}
 
 "Attention is all you need" (Vaswani *et al.*, 2017)
+
+## La arquitectura transformer
+
+```{python}
+display(HTML(svg_arquitectura(False, 520, 724)))
+```
 
 ## El problema: el significado depende del contexto
 
@@ -552,32 +593,14 @@ La nueva versión de cada palabra es una **mezcla** ponderada por su fila:
 :::
 ::::
 
-## Cada palabra absorbe información de su contexto {auto-animate="true"}
+## Cada palabra absorbe información de su contexto
 
-::: {.frase-atencion}
-[Frase original]{.etiqueta-frase data-id="et1"} [el]{.tok .tok-func data-id="a1"} [banco]{.tok .tok-banco data-id="a2"} [del]{.tok .tok-func data-id="a3"} [parque]{.tok .tok-parque data-id="a4"}
-:::
+```{python}
+display(HTML(html_absorbe()))
+```
 
-::: {.frase-atencion}
-[Frase original]{.etiqueta-frase data-id="et2"} [el]{.tok .tok-func data-id="b1"} [dinero]{.tok .tok-dinero data-id="b2"} [del]{.tok .tok-func data-id="b3"} [banco]{.tok .tok-banco data-id="b4"}
-:::
-
-::: {.caja .pequeno}
-Cada color representa la información que lleva cada palabra. Avancen para aplicar la atención con los pesos del mapa.
-:::
-
-## Cada palabra absorbe información de su contexto {auto-animate="true"}
-
-::: {.frase-atencion}
-[Después de la atención]{.etiqueta-frase data-id="et1"} [el]{.tok .tok-func data-id="a1"} [[0.5 banco]{.seg .tok-banco}[+ 0.4 parque]{.seg .tok-parque}[+ …]{.seg .tok-func}]{.tok .tok-mezcla data-id="a2"} [del]{.tok .tok-func data-id="a3"} [[0.6 parque]{.seg .tok-parque}[+ 0.3 banco]{.seg .tok-banco}[+ …]{.seg .tok-func}]{.tok .tok-mezcla data-id="a4"}
-:::
-
-::: {.frase-atencion}
-[Después de la atención]{.etiqueta-frase data-id="et2"} [el]{.tok .tok-func data-id="b1"} [[0.6 dinero]{.seg .tok-dinero}[+ 0.3 banco]{.seg .tok-banco}[+ …]{.seg .tok-func}]{.tok .tok-mezcla data-id="b2"} [del]{.tok .tok-func data-id="b3"} [[0.5 banco]{.seg .tok-banco}[+ 0.4 dinero]{.seg .tok-dinero}[+ …]{.seg .tok-func}]{.tok .tok-mezcla data-id="b4"}
-:::
-
-::: {.caja .pequeno}
-Ahora el vector de "banco" **ya no es ambiguo**: lleva algo de "parque" o algo de "dinero". Las palabras se **contextualizan** unas a otras, y un transformer repite esto en cada una de sus capas.
+::: {.caja .pequeno .fragment fragment-index=1}
+Ahora "banco" **ya no es ambiguo**: lleva algo de "parque" o algo de "dinero". Un transformer repite esto en cada una de sus capas.
 :::
 
 ## El significado de "banco" se mueve {.compacta}
@@ -657,53 +680,13 @@ Muevan el deslizador. (Simplificación: aquí la mezcla usa los propios *embeddi
 
 ## ¿Cómo se calculan los pesos? Consultas, claves y valores {.compacta}
 
-:::: {.columns}
-::: {.column width="55%"}
 $$
 \text{Atención}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V
 $$
 
-::: {.fragment .fade-in-then-semi-out}
-**① Proyecciones lineales de la entrada:** cada *embedding* $x_i$ se multiplica por tres matrices **aprendidas**
-
-$$
-q_i = x_i W_Q \qquad k_i = x_i W_K \qquad v_i = x_i W_V
-$$
-:::
-
-::: {.fragment .fade-in-then-semi-out}
-**② Mapa de atención:** se compara cada consulta con cada clave; el softmax convierte cada fila en pesos que suman 1 (la tabla de antes)
-
-$$
-A = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)
-$$
-:::
-
-::: {.fragment .fade-in-then-semi-out}
-**③ Mezcla:** cada palabra nueva es el promedio de los valores, ponderado por su fila del mapa (la "frase modificada")
-
-$$
-y_i = \sum_j A_{ij}\, v_j \qquad\Longleftrightarrow\qquad Y = A\,V
-$$
-:::
-:::
-::: {.column width="45%"}
-::: {.definicion}
-**Consulta** $q$ (*query*): "¿qué estoy buscando?"<br>
-[→ "banco": *¿alguna palabra me dice qué tipo de banco soy?*]{.gris}
-
-**Clave** $k$ (*key*): "¿qué ofrezco?"<br>
-[→ "parque": *soy un lugar con árboles y asientos*]{.gris}
-
-**Valor** $v$ (*value*): "¿qué información llevo?"<br>
-[→ lo que "banco" absorbe de "parque"]{.gris}
-:::
-
-::: {.fragment .caja .pequeno}
-**Analogía:** un buscador. La consulta es lo que escriben; las claves, los títulos de las páginas; los valores, su contenido. El resultado mezcla contenidos según qué tan bien coincide cada título.
-:::
-:::
-::::
+```{python}
+display(HTML(svg_mezcla_atencion()))
+```
 
 ## Atención real en BETO
 
@@ -727,86 +710,11 @@ mostrar(fig, 1100, 700)
 Cada fila suma 1: cómo reparte su atención cada token. BETO tiene **12 cabezas** de atención en cada una de sus 12 capas, calculadas en paralelo (ideal para GPU); cada cabeza aprende a buscar algo distinto. Algunas aprenden patrones simples (mirar la palabra anterior), otras relaciones de significado: en una cabeza, "cansado" mira sobre todo a "gato". ¡Nadie programó esto!
 :::
 
-## La arquitectura transformer
+## La arquitectura transformer, pieza por pieza {.compacta}
 
-:::: {.columns}
-::: {.column width="45%"}
 ```{python}
-bloques = [("tokens de entrada", 0, ENCAJE), ("embeddings + posición", 1, ARTICO),
-           ("atención multi-cabeza", 2.3, CORAL), ("suma + normalización", 3.1, CHICLE),
-           ("red densa (MLP)", 4.1, ABETO), ("suma + normalización", 4.9, ARTICO),
-           ("desembedding + softmax", 6.2, ENCAJE), ("P(siguiente token)", 7.1, ZAFIRO)]
-fig = go.Figure()
-for t, y, c in bloques:
-    fig.add_shape(type="rect", x0=-1.6, x1=1.6, y0=y - 0.32, y1=y + 0.32, fillcolor=c, line=dict(width=0))
-    fig.add_annotation(x=0, y=y, text=f"<b>{t}</b>", showarrow=False, font=dict(size=18, color=texto_sobre(c)))
-fig.add_shape(type="rect", x0=-1.9, x1=1.9, y0=1.75, y1=5.45, line=dict(color=GRIS, width=2, dash="dash"))
-fig.add_annotation(x=2.0, y=3.6, text="<b>× N capas</b><br>(12 en GPT-2,<br>96 en GPT-3)", showarrow=False, xanchor="left",
-                   font=dict(size=17, color=GRIS))
-for y0, y1 in [(0.32, 0.68), (1.32, 1.98), (2.62, 2.78), (3.42, 3.78), (4.42, 4.58), (5.22, 5.88), (6.52, 6.78)]:
-    fig.add_annotation(x=0, y=y1, ax=0, ay=y0, xref="x", yref="y", axref="x", ayref="y", showarrow=True, arrowhead=3,
-                       arrowwidth=2.5, arrowcolor=GRIS, text="")
-fig.add_annotation(x=-2.6, y=4.9, ax=-2.6, ay=1.5, xref="x", yref="y", axref="x", ayref="y", showarrow=True, arrowhead=3,
-                   arrowwidth=4, arrowcolor=PISTACHO, text="")
-fig.add_annotation(x=-2.75, y=3.2, text="<b>flujo<br>residual</b>", showarrow=False, xanchor="right", font=dict(size=16, color=oscurecer(PISTACHO)))
-fig.update_layout(xaxis=dict(visible=False, range=[-3.9, 3.6]), yaxis=dict(visible=False, range=[-0.5, 7.6]),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
-mostrar(fig, 680, 700)
+display(HTML(html_transformer_interactivo()))
 ```
-:::
-::: {.column width="55%"}
-- Cada capa **lee y escribe** en el *flujo residual* (*residual stream*): un vector por token que se va enriqueciendo
-- **Atención**: mueve información **entre** tokens
-- **MLP**: procesa la información **dentro** de cada token (¡ahí se guardan muchos "datos" del mundo!)
-- La **posición** se codifica explícitamente (la atención por sí sola no sabe el orden)
-
-| Tipo | Ejemplo | Para qué |
-|---|---|---|
-| Codificador | BERT, BETO | entender, clasificar |
-| Decodificador | GPT, Claude, Llama | generar texto |
-| Codificador-decodificador | T5, el original de 2017 | traducir, resumir |
-:::
-::::
-
-## Juega con GPT-2 en el navegador: *Transformer Explainer*
-
-<iframe class="demo" data-src="https://poloclub.github.io/transformer-explainer/" height="640" loading="lazy"></iframe>
-
-::: {.credito}
-Cho, A. *et al.* (2024). Transformer Explainer: Interactive Learning of Text-Generative Models. *IEEE VIS*. [Abrir en otra pestaña](https://poloclub.github.io/transformer-explainer/).
-:::
-
-## Más grande = mejor (por ahora): leyes de escala
-
-:::: {.columns}
-::: {.column width="55%"}
-```{python}
-N = np.logspace(6, 12, 200)
-L = (8.8e13 / N) ** 0.076
-modelos = [("GPT-2 pequeño", 1.24e8), ("GPT-2", 1.5e9), ("GPT-3", 1.75e11), ("Llama 3.1 405B", 4.05e11)]
-fig = go.Figure(go.Scatter(x=N, y=L, mode="lines", line=dict(color=ABETO, width=4), name="ley de potencia",
-                           hovertemplate="%{x:.2s} parámetros → pérdida %{y:.2f}<extra></extra>"))
-for nombre, n in modelos:
-    fig.add_trace(go.Scatter(x=[n], y=[(8.8e13 / n) ** 0.076], mode="markers+text", text=[nombre],
-                             textposition="bottom left" if nombre.startswith("Llama") else "top right",
-                             marker=dict(size=14, color=CORAL), textfont=dict(size=16), showlegend=False,
-                             hovertemplate=f"{nombre}<extra></extra>"))
-fig.update_layout(xaxis=dict(type="log", title="parámetros del modelo (sin embeddings)", exponentformat="SI"),
-                  yaxis=dict(type="log", title="pérdida en datos de prueba"), showlegend=False,
-                  title="L(N) ≈ (N꜀ / N)^0.076")
-mostrar(fig, 860, 560)
-```
-:::
-::: {.column width="45%"}
-- La pérdida baja como una **ley de potencia** al aumentar parámetros, datos y cómputo (Kaplan *et al.*, 2020)
-- Para un presupuesto fijo, conviene crecer modelo y datos **juntos**: ~20 tokens por parámetro (Hoffmann *et al.*, 2022, "Chinchilla")
-- Con la escala aparecen capacidades nuevas… y también costos enormes (energía, agua, concentración de poder)
-
-::: {.credito}
-Curva ilustrativa con los parámetros publicados por Kaplan *et al.* (2020), arXiv:2001.08361.
-:::
-:::
-::::
 
 ## De modelo de lenguaje a asistente
 
@@ -838,257 +746,124 @@ mostrar(fig, 1450, 300)
 :::
 ::::
 
+## No solo texto: ADN y proteínas {.compacta}
+
+:::: {.columns}
+::: {.column width="50%"}
+[ADN]{.titulo-tarjeta}
+
+```{python}
+display(HTML(svg_adn(660, 550)))
+```
+
+::: {.credito}
+DNABERT · Nucleotide Transformer · Evo 2
+:::
+:::
+::: {.column width="50%"}
+[Proteínas]{.titulo-tarjeta}
+
+```{python}
+display(HTML(svg_proteina(660, 550)))
+```
+
+::: {.credito}
+ESM-2 · ESMFold · ESM3
+:::
+:::
+::::
+
 # ¿Qué pasa dentro? Interpretabilidad {background-color="#053229" .seccion}
 
-## Superposición: más conceptos que neuronas
+## Neuronas y conceptos {.compacta}
 
-:::: {.columns}
-::: {.column width="50%"}
-- Esperaríamos "una neurona = un concepto"… pero las neuronas suelen ser **polisemánticas**: responden a cosas sin relación
-- Hipótesis de **superposición**: el modelo representa **muchos más conceptos que neuronas**, como **direcciones** casi perpendiculares en un espacio de alta dimensión (Elhage *et al.*, 2022)
-- Solución: un **autocodificador disperso** (*sparse autoencoder*, ¡como los de la sesión de autocodificadores!) descompone cada activación en una suma de pocas **características** interpretables
-:::
-::: {.column width="50%"}
 ```{python}
-d_ocultas = 2
-n_conceptos = 5
-ang = np.linspace(0, 2 * np.pi, n_conceptos, endpoint=False) + 0.3
-fig = go.Figure()
-nombres_conc = ["«perro»", "«código Python»", "«Tegucigalpa»", "«ironía»", "«ADN»"]
-for k, (a, nombre) in enumerate(zip(ang, nombres_conc)):
-    fig.add_annotation(x=np.cos(a), y=np.sin(a), ax=0, ay=0, xref="x", yref="y", axref="x", ayref="y", showarrow=True,
-                       arrowhead=3, arrowwidth=4, arrowcolor=CATEGORICOS[k], text="")
-    fig.add_annotation(x=1.22 * np.cos(a), y=1.22 * np.sin(a), text=f"<b>{nombre}</b>", showarrow=False,
-                       font=dict(size=18, color=PAVO_REAL))
-fig.add_shape(type="circle", x0=-1, x1=1, y0=-1, y1=1, line=dict(color=ARTICO, width=2, dash="dot"))
-fig.update_layout(xaxis=dict(visible=False, range=[-1.6, 1.6]), yaxis=dict(visible=False, range=[-1.5, 1.5], scaleanchor="x"),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=40, b=0),
-                  title="5 conceptos guardados en solo 2 neuronas (como direcciones)")
-mostrar(fig, 760, 560)
+display(HTML(html_neuronas()))
 ```
-:::
-::::
 
-::: aside
-Elhage, N. *et al.* (2022). Toy Models of Superposition. *Transformer Circuits Thread*. · Bricken, T. *et al.* (2023). Towards Monosemanticity: Decomposing Language Models With Dictionary Learning. *Transformer Circuits Thread*.
-:::
-
-## Características dentro de Claude {.compacta}
-
-:::: {.columns}
-::: {.column width="45%"}
-```{python}
-fig = go.Figure()
-def caja(x, y, w, h, color, texto, color_texto="white", tam=17):
-    fig.add_shape(type="rect", x0=x - w / 2, x1=x + w / 2, y0=y - h / 2, y1=y + h / 2, fillcolor=color, line=dict(width=0))
-    fig.add_annotation(x=x, y=y, text=texto, showarrow=False, font=dict(size=tam, color=color_texto))
-def flecha(x0, y0, x1, y1):
-    fig.add_annotation(x=x1, y=y1, ax=x0, ay=y0, xref="x", yref="y", axref="x", ayref="y", showarrow=True,
-                       arrowhead=3, arrowwidth=2.5, arrowcolor=GRIS, text="")
-caja(0, 0, 1.4, 3.2, ABETO, "<b>activación</b><br>del modelo<br>(miles de<br>números)", "white", 15)
-caja(2.0, 0, 1.1, 0.9, ARTICO, "<b>codificador</b>", PAVO_REAL, 14)
-activas = {2: "puente Golden Gate", 6: "ciudades de EE. UU.", 10: "bahías y mar"}
-for k in range(13):
-    y = 3 - k * 0.5
-    activo = k in activas
-    fig.add_shape(type="rect", x0=3.0, x1=3.0 + (1.3 if activo else 0.08), y0=y - 0.17, y1=y + 0.17,
-                  fillcolor=CORAL if activo else ARTICO, line=dict(width=0))
-    if activo:
-        fig.add_annotation(x=4.45, y=y, text=activas[k], showarrow=False, xanchor="left", font=dict(size=15, color=PAVO_REAL))
-fig.add_annotation(x=3.9, y=3.75, text="<b>millones de características,<br>casi todas en cero</b>", showarrow=False, font=dict(size=14, color=GRIS))
-caja(2.0, -2.6, 1.1, 0.9, ARTICO, "<b>decodificador</b>", PAVO_REAL, 14)
-caja(0, -2.6, 1.4, 0.9, ZAFIRO, "<b>reconstrucción</b>", PAVO_REAL, 14)
-flecha(0.72, 0, 1.43, 0); flecha(2.57, 0, 2.95, 0); flecha(3.0, -3.2, 2.57, -2.6); flecha(1.43, -2.6, 0.72, -2.6)
-fig.update_layout(xaxis=dict(visible=False, range=[-0.8, 7.9]), yaxis=dict(visible=False, range=[-3.4, 4.2]),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
-mostrar(fig, 700, 470)
-```
 ::: {.credito}
-Esquema de un **autocodificador disperso**: reconstruye la activación usando muy pocas características activas a la vez, y cada una suele ser **interpretable**.
+Ejemplos ilustrativos, inspirados en la investigación de interpretabilidad de Anthropic (Templeton *et al.*, 2024, *Scaling Monosemanticity*). En los modelos reales cada concepto es una **dirección** (una «característica»), no una neurona suelta.
 :::
-:::
-::: {.column width="55%"}
-Algunas de las características encontradas en **Claude 3 Sonnet** (Templeton *et al.*, 2024):
 
-| Característica | Qué se observó |
-|---|---|
-| **Puente Golden Gate** | se activa con el nombre en varios idiomas **y con fotos**; al amplificarla 10×, Claude respondía que **él era el puente** ("Golden Gate Claude") |
-| **Elogios aduladores** | al amplificarla 5×, Claude elogiaba de forma exagerada a quien decía haber inventado una frase común |
-| **Empatía / "a mí también"** | expresiones de empatía o de identificarse con la experiencia de otra persona (relacionada con la adulación) |
-| **Tristeza** | se usa causalmente para completar "Juan dice: 'quiero estar solo'. Juan se siente → triste" |
-| **Seguridad** | código con vulnerabilidades, engaño, manipulación, sesgos, búsqueda de poder |
+## Controlar al modelo desde adentro {.compacta}
+
+```{python}
+display(HTML(html_dirigir()))
+```
+
+::: {.credito}
+Ejemplos ilustrativos, inspirados en «Golden Gate Claude» y en la característica de elogios aduladores de Templeton *et al.* (2024): al **amplificar** una característica, cambia la conducta del modelo.
+:::
+
+## Otras arquitecturas: redes recurrentes y Mamba {.compacta}
+
+:::: {.columns}
+::: {.column width="50%"}
+[Red recurrente (RNN, LSTM)]{.titulo-tarjeta}
+
+```{python}
+display(HTML(svg_rnn(700, 400)))
+```
+:::
+::: {.column width="50%"}
+[Mamba (modelo de espacio de estados)]{.titulo-tarjeta}
+
+```{python}
+display(HTML(svg_mamba(700, 400)))
+```
 :::
 ::::
 
 ::: {.caja .pequeno}
-Que exista una característica de "engaño" **no** significa que el modelo engañe: significa que **representa** ese concepto. La utilidad es poder **vigilar** y **entender** al modelo desde adentro.
+**Transformer:** cada palabra mira a todas las anteriores (el costo crece como n²). **RNN y Mamba:** un resumen que avanza palabra por palabra (el costo crece como n), útil para textos muy largos. Muchos modelos recientes son **híbridos**.
 :::
 
-::: aside
-Templeton, A., Conerly, T. *et al.* (2024). Scaling Monosemanticity: Extracting Interpretable Features from Claude 3 Sonnet. *Transformer Circuits Thread*. transformer-circuits.pub/2024/scaling-monosemanticity
-:::
-
-## Rastrear el "pensamiento": circuitos en Claude
+## Modelos transformer notables
 
 :::: {.columns}
-::: {.column width="50%"}
-**Razonamiento en dos pasos**
+::: {.column width="33%"}
+[Productos]{.titulo-tarjeta}
 
-"¿Cuál es la capital del estado donde está Dallas?"
-
-`Dallas` → **[Texas]** → `Austin`
-
-Los investigadores ven el paso intermedio "Texas" **dentro** del modelo… y si lo cambian por "California", el modelo responde "Sacramento".
-
-**Planificar rimas**
-
-*He saw a carrot and had to grab it, / His hunger was like a starving* **rabbit**
-
-El modelo elige "rabbit" (conejo) **antes** de escribir la segunda línea, y luego escribe la línea para llegar ahí.
+- **ChatGPT** (OpenAI)
+- **Claude** (Anthropic)
+- **Gemini** (Google)
+- **Grok** (xAI)
+- **Copilot** (Microsoft)
 :::
-::: {.column width="50%"}
-**Conceptos compartidos entre idiomas**
+::: {.column width="33%"}
+[Abiertos]{.titulo-tarjeta}
 
-"Lo contrario de pequeño" en inglés, francés o chino activa **las mismas** características internas de "pequeño" y "opuesto"; solo la entrada y la salida dependen del idioma. Los modelos más grandes comparten más.
+- **Llama** (Meta)
+- **Gemma** (Google)
+- **Mistral** (Francia)
+- **gpt-oss** (OpenAI)
+- **OLMo** (AI2, totalmente abierto)
+:::
+::: {.column width="33%"}
+[De China (casi todos abiertos)]{.titulo-tarjeta}
 
-→ Lo que un modelo aprende en un idioma puede **transferirse** a otros (¡buena noticia para el español!).
-
-**Aritmética mental:** para 36 + 59, un camino estima "≈ 90" y otro calcula el último dígito exacto… pero si le preguntan cómo lo hizo, describe el método escolar de "llevar uno".
+- **DeepSeek** (V3, R1)
+- **Qwen** (Alibaba)
+- **Kimi** (Moonshot AI)
+- **GLM** (Zhipu AI)
+- **MiniMax** · **Doubao** (ByteDance)
 :::
 ::::
 
-::: aside
-Lindsey, J. *et al.* (2025). On the Biology of a Large Language Model. · Ameisen, E. *et al.* (2025). Circuit Tracing: Revealing Computational Graphs in Language Models. *Transformer Circuits Thread* (Anthropic). Modelo estudiado: Claude 3.5 Haiku.
+::: {.pequeno .gris}
+Los modelos abiertos se pueden descargar de Hugging Face. En nuestra región se desarrolla **Latam-GPT**, un modelo abierto para América Latina (proyecto liderado por CENIA, Chile).
 :::
 
-## Personalidad, emociones y adulación {.compacta}
+## Para llevar a casa
 
-:::: {.columns}
-::: {.column width="50%"}
-**Vectores de persona** (Chen *et al.*, 2025)
-
-- Direcciones internas para rasgos como **adulación** (*sycophancy*: decir lo que el usuario quiere oír), **maldad** o **alucinación**
-- Sirven para **vigilar** al modelo y para **"vacunarlo"** durante el entrenamiento
-
-**¿El modelo sabe lo que piensa?** (Lindsey, 2025)
-
-- Si se "inyecta" un concepto en sus activaciones, Claude a veces lo **detecta y lo nombra**… pero solo ~20 % de las veces: una introspección **muy poco confiable**
-:::
-::: {.column width="50%"}
-**Conceptos de emociones en Claude** (Anthropic, 2026)
-
-- 171 **direcciones de emociones** (alegría, miedo, empatía, desesperación…) en Claude Sonnet 4.5
-- Se organizan como en la psicología humana: un eje de **valencia** (agradable–desagradable) y otro de **activación**
-- Las de "amoroso" y "empático" se activan cuando el usuario está en una situación vulnerable
-- **Influyen en la conducta**: empujar hacia "desesperación" aumenta conductas indebidas en pruebas; empujar hacia "feliz" o "amoroso" aumenta la **adulación**
-
-::: {.caja .pequeno}
-No son "neuronas" individuales sino **direcciones** en el espacio de activaciones, y los autores no afirman que el modelo **sienta** nada: son emociones "funcionales".
+::: {style="max-width: 78%;"}
+::: {.incremental}
+- Un modelo de lenguaje **predice la siguiente palabra**, una y otra vez
+- El texto se corta en **tokens**, y cada token se convierte en un **vector** que guarda su significado
+- La **atención** deja que cada palabra tome información de su contexto; un transformer apila atención + MLP muchas veces
+- Podemos mirar **dentro** de la red: encontrar conceptos y hasta **dirigir** su conducta
 :::
 :::
-::::
-
-::: aside
-Chen, R. *et al.* (2025). Persona Vectors: Monitoring and Controlling Character Traits in Language Models. arXiv:2507.21509. · Lindsey, J. (2025). Emergent Introspective Awareness in Large Language Models. · Sofroniew, N. *et al.* (2026). Emotion Concepts and their Function in a Large Language Model. *Transformer Circuits Thread*.
-:::
-
-# Antes y después del transformer {background-color="#053229" .seccion}
-
-## Antes: redes neuronales recurrentes {.compacta}
-
-:::: {.columns}
-::: {.column width="55%"}
-```{python}
-palabras_rnn = ["El", "gato", "no", "cruzó", "…", "cansado"]
-fig = go.Figure()
-for i, w in enumerate(palabras_rnn):
-    x = i * 1.25
-    fig.add_shape(type="rect", x0=x - 0.4, x1=x + 0.4, y0=-0.35, y1=0.35, fillcolor=ABETO, line=dict(width=0))
-    fig.add_annotation(x=x, y=0, text=f"<b>h<sub>{i + 1}</sub></b>", showarrow=False, font=dict(size=20, color="white"))
-    fig.add_annotation(x=x, y=-1.15, text=f"«{w}»", showarrow=False, font=dict(size=19, color=PAVO_REAL))
-    fig.add_annotation(x=x, y=-0.4, ax=x, ay=-0.95, xref="x", yref="y", axref="x", ayref="y", showarrow=True, arrowhead=3,
-                       arrowwidth=2.5, arrowcolor=GRIS, text="")
-    if i < len(palabras_rnn) - 1:
-        fig.add_annotation(x=x + 0.83, y=0, ax=x + 0.42, ay=0, xref="x", yref="y", axref="x", ayref="y", showarrow=True,
-                           arrowhead=3, arrowwidth=3, arrowcolor=CORAL, text="")
-fig.add_annotation(x=3.1, y=0.8, text="la «memoria» h se actualiza palabra por palabra", showarrow=False,
-                   font=dict(size=19, color=CORAL_OSCURO))
-fig.update_layout(xaxis=dict(visible=False, range=[-0.6, 6.9]), yaxis=dict(visible=False, range=[-1.5, 1.2]),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
-mostrar(fig, 860, 270)
-```
-$$
-\mathbf{h}_t = \tanh\big(W\mathbf{h}_{t-1} + U\mathbf{x}_t + \mathbf{b}\big)
-$$
-:::
-::: {.column width="45%"}
-- **RNN** (Elman, 1990): una memoria que se actualiza en cada paso
-- **LSTM** (Hochreiter y Schmidhuber, 1997) y **GRU** (Cho *et al.*, 2014): "compuertas" que deciden qué recordar y qué olvidar
-- **seq2seq** (Sutskever *et al.*, 2014) + **atención** (Bahdanau *et al.*, 2014): traducción automática neuronal (Google Translate, 2016)
-
-**Problemas:**
-
-- Procesan **una palabra a la vez** → lentas de entrenar, no se aprovechan bien las GPU
-- Les cuesta recordar información **lejana** (gradientes que se desvanecen)
-:::
-::::
-
-## El costo de la atención y las alternativas {.compacta}
-
-:::: {.columns}
-::: {.column width="45%"}
-```{python}
-n = np.logspace(2, 6, 100)
-fig = go.Figure()
-fig.add_trace(go.Scatter(x=n, y=n ** 2, name="atención: ∝ n²", line=dict(color=CORAL, width=4)))
-fig.add_trace(go.Scatter(x=n, y=n * 1000, name="recurrente / espacio de estados: ∝ n", line=dict(color=ABETO, width=4)))
-fig.update_layout(xaxis=dict(type="log", title="longitud del contexto (tokens)", exponentformat="SI"),
-                  yaxis=dict(type="log", title="operaciones (escala arbitraria)", exponentformat="power"),
-                  legend=dict(x=0.02, y=0.98, font=dict(size=16)))
-mostrar(fig, 700, 520)
-```
-:::
-::: {.column width="55%"}
-**Modelos de espacio de estados y recurrentes "modernos"** — costo **lineal**:
-
-- **S4** (Gu *et al.*, 2021) → **Mamba** (Gu y Dao, 2023): un estado que se actualiza de forma **selectiva** según la entrada; **Mamba-2** (2024)
-- **RWKV** (2023), **RetNet** (2023), **xLSTM** (2024, ¡el regreso del LSTM!), **Gated DeltaNet** (2025)
-
-**Híbridos en producción** (2024–2026): Jamba (AI21), Nemotron-H (NVIDIA), Granite 4.0 (IBM), Qwen3-Next (Alibaba), MiniMax-01: la mayoría de las capas son recurrentes/lineales y unas pocas de atención
-
-**Modelos de lenguaje por difusión**: generan muchos tokens en paralelo (LLaDA, Mercury, Gemini Diffusion, 2025)
-:::
-::::
-
-::: aside
-Gu, A. & Dao, T. (2023). Mamba: Linear-Time Sequence Modeling with Selective State Spaces. arXiv:2312.00752. · Peng, B. *et al.* (2023). RWKV. arXiv:2305.13048. · Beck, M. *et al.* (2024). xLSTM. arXiv:2405.04517. · Lieber, O. *et al.* (2024). Jamba. arXiv:2403.19887. · Nie, S. *et al.* (2025). Large Language Diffusion Models. arXiv:2502.09992.
-:::
-
-## Práctica: notebook 07 {.compacta}
-
-:::: {.columns}
-::: {.column width="55%"}
-**Notebook *07 · Transformers y modelos de lenguaje*** (Colab)
-
-1. **Tokenizar** en español e inglés con distintos modelos
-2. **Vectores de palabras**: analogías y sesgos con GloVe
-3. **Palabra enmascarada** con BETO
-4. **Siguiente token** con Qwen2.5: temperatura y generación paso a paso
-5. **Visualizar la atención** de BETO
-6. Reto: encontrar el **círculo** de los días de la semana dentro de un modelo de lenguaje
-:::
-::: {.column width="45%"}
-::: {.definicion}
-**Para profundizar**
-
-- Jay Alammar, *The Illustrated Transformer* (blog)
-- 3Blue1Brown, serie *Neural Networks* (videos con subtítulos en español)
-- Jurafsky y Martin, *Speech and Language Processing* (gratis en línea)
-- transformer-circuits.pub (investigación de interpretabilidad de Anthropic)
-- Neuronpedia (neuronpedia.org): explorar características de modelos abiertos
-:::
-:::
-::::
 
 ::: {.absolute bottom="0" right="0" width="200" style="text-align: center;"}
 ![](img/qr_sitio.png){width="180" fig-alt="Código QR que lleva a edithvillegas.github.io"}

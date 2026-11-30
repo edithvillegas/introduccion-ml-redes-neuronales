@@ -384,3 +384,61 @@ $presentation-title-slide-text-align: left;
   img { display: block; width: 100%; margin: 0; border: 0; }
   p { margin: 0; }
 }
+
+// ---------------------------------------------------------------- Presentación 07 (transformers)
+.reveal {
+  svg.diagrama-svg { display: block; margin: 0 auto; overflow: visible; }
+
+  // «Cada palabra absorbe información de su contexto»: el cambio ocurre en su lugar (sin movimiento)
+  .absorbe { display: flex; flex-direction: column; gap: 1.1em; margin-top: 0.6em; }
+  .ejemplo-absorbe { background: white; border: 2px solid $artico; border-radius: 14px; padding: 0.35em 0.8em 0.55em; }
+  .capas-absorbe { display: grid; }
+  .capas-absorbe > .capa { grid-area: 1 / 1; display: flex; align-items: flex-end; gap: 0.5em; font-size: 1.3em; }
+  .capas-absorbe .etiqueta-frase { align-self: center; width: 6.6em; }
+  .palabra-absorbe { display: flex; flex-direction: column; align-items: center; gap: 0.15em; }
+  .palabra-absorbe.angosta { width: 3.6em; }
+  .palabra-absorbe.ancha { width: 10.4em; }
+  svg.arquitectura-svg { display: block; margin: 0 auto; }
+  svg.icono-palabra { width: 150px; height: 64px; overflow: visible; }
+
+  // Diagrama interactivo del transformer
+  .transformer-interactivo { display: flex; align-items: flex-start; gap: 1.2em; margin-top: 0.2em; }
+  .transformer-interactivo .arquitectura { flex: 0 0 470px; }
+  .transformer-interactivo .bloque { cursor: pointer; }
+  .transformer-interactivo .bloque rect { transition: stroke-width 0.15s; stroke: $pavo-real; stroke-width: 0; }
+  .transformer-interactivo .bloque:hover rect, .transformer-interactivo .bloque.activo rect { stroke-width: 5; }
+  .transformer-interactivo .bloque:focus { outline: none; }
+  .paneles { flex: 1; position: relative; min-height: 600px; }
+  .paneles .panel { display: none; }
+  .paneles .panel.activo { display: block; }
+  .paneles .panel svg { width: 100%; height: auto; }
+  .titulo-panel { font-weight: 700; color: $abeto; font-size: 0.9em; margin: 0.2em 0 0.5em; }
+  .pista { color: $gris; font-size: 0.8em; margin-top: 5em; text-align: center; }
+
+  // Interpretabilidad: neuronas con conceptos y control («steering»)
+  .interp-neuronas, .interp-dirigir { display: flex; align-items: flex-start; gap: 1.4em; }
+  .interp-neuronas .red { flex: 0 0 640px; }
+  .interp-dirigir .red { flex: 0 0 560px; }
+  .red-svg .neurona { cursor: pointer; transition: r 0.25s; }
+  .red-svg .neurona.activa { stroke: $pavo-real; stroke-width: 5; }
+  .nombre-concepto { font-size: 1.4em; font-weight: 700; margin-top: 0.4em; }
+  .sub { color: $gris; font-size: 0.75em; margin-bottom: 0.4em; }
+  ul.ejemplos-activacion { list-style: none; margin: 0; padding: 0; font-size: 0.9em; }
+  ul.ejemplos-activacion li { background: white; border: 2px solid $artico; border-radius: 10px; padding: 0.35em 0.6em; margin: 0.4em 0; }
+  ul.ejemplos-activacion mark { border-radius: 5px; padding: 0 0.15em; color: inherit; }
+  .interp-dirigir .control { flex: 1; }
+  .botones-concepto { display: flex; flex-wrap: wrap; gap: 0.35em; margin: 0.3em 0 0.6em; }
+  .botones-concepto button { font: inherit; font-size: 0.62em; padding: 0.3em 0.8em; border-radius: 999px; border: 2px solid $zafiro;
+                            background: white; color: $abeto; cursor: pointer; }
+  .botones-concepto button.activo { background: $abeto; color: white; border-color: $abeto; }
+  .deslizador-neurona { display: flex; align-items: center; gap: 0.6em; font-size: 0.62em; color: $gris; }
+  .deslizador-neurona input { width: 12em; accent-color: $coral-oscuro; }
+  .deslizador-neurona .nivel { font-weight: 700; color: $coral-oscuro; min-width: 11em; }
+  .chat { display: flex; flex-direction: column; gap: 0.5em; margin-top: 0.8em; font-size: 0.78em; }
+  .burbuja { border-radius: 16px; padding: 0.5em 0.8em; max-width: 92%; line-height: 1.3; }
+  .burbuja.usuario { align-self: flex-end; background: $abeto; color: white; }
+  .burbuja.modelo { align-self: flex-start; background: white; border: 3px solid $artico; min-height: 2.6em; transition: border-color 0.2s; }
+  .burbuja.modelo.dirigida { font-weight: 600; }
+  .burbuja.modelo.vacia { color: $gris; font-weight: 400; font-style: italic; border-style: dashed; }
+  .etiqueta-chat { font-size: 0.68em; color: $gris; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: -0.3em; }
+}
