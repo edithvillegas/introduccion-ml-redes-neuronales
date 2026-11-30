@@ -24,6 +24,7 @@ Todas las imágenes de terceros tienen licencias libres o están en el dominio p
 | `ia_stop_gptimage15.png` | Ídem, GPT Image 1.5 | Meow, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_stop_sign_is_flying_in_blue_skies_(GPT_Image_1.5).png) | Dominio público |
 | `ia_nanobanana_rinoceronte.png` | Arte latte de rinoceronte, Gemini "Nano Banana" | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Nano_Banana_-_Latte_Art_Rhino.png) | Dominio público |
 | `ia_caras_owid.jpg` | Caras generadas por IA, 2014–2022 | Charlie Giattino y Max Roser / Our World in Data, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Timeline-of-AI-generated-faces.png) | CC BY 4.0 |
+| `etica_sombrero_ghibli.jpg`, `etica_sombrero_van_gogh.jpg` | Retrato de un hombre con sombrero de paja «al estilo de Studio Ghibli» y el mismo retrato «al estilo de Van Gogh» | Generados con Gemini (Google) para estas diapositivas, noviembre de 2026 | Imágenes generadas por IA; se usan como ejemplo de imitación de estilo |
 | `deepfake_papa_midjourney.jpg` | Imagen falsa del papa Francisco (Midjourney, 2023) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Pope_Francis_in_puffy_winter_jacket.jpg) | Dominio público (se usa solo como ejemplo de desinformación) |
 | `mamografia_nci.jpg` | Mamografía | National Cancer Institute, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mammogram_with_obvious_cancer.jpg) | Dominio público |
 | `tux.svg` | Tux, la mascota de Linux | Larry Ewing, Simon Budig, Garrett LeSage | Libre con atribución |

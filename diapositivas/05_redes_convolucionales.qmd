@@ -880,9 +880,9 @@ LeCun *et al.* (1998); Cohen *et al.* (2017) EMNIST; Xiao *et al.* (2017); Yang 
 - Los generadores imitan el **estilo** de artistas que no dieron su consentimiento ni reciben pago
 
 ::: {.pares-estilo}
-![](img/etica_sombrero_ghibli.png){fig-alt="Hombre con sombrero de paja generado por IA al estilo de Studio Ghibli"}
+![](img/etica_sombrero_ghibli.jpg){fig-alt="Hombre con sombrero de paja generado por IA al estilo de Studio Ghibli"}
 
-![](img/etica_sombrero_van_gogh.png){fig-alt="Hombre con sombrero de paja generado por IA al estilo de Van Gogh"}
+![](img/etica_sombrero_van_gogh.jpg){fig-alt="Hombre con sombrero de paja generado por IA al estilo de Van Gogh"}
 
 «estilo Studio Ghibli»
 
@@ -924,7 +924,7 @@ mostrar(fig, 660, 380)
 ::::
 
 ::: {.credito}
-Buolamwini, J. & Gebru, T. (2018). Gender Shades. *FAT\**. · Retratos generados por IA con la misma descripción, cambiando solo el estilo.
+Buolamwini, J. & Gebru, T. (2018). Gender Shades. *FAT\**. · Retratos generados con Gemini (Google) a partir de la misma descripción, cambiando solo el estilo.
 :::
 
 ## Aplicaciones {.compacta}
