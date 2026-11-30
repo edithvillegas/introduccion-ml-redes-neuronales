@@ -7,7 +7,37 @@ description: "Una red neuronal con scikit-learn (dígitos y cáncer de mama), la
 
 ```{python}
 from graficas import *
-from sklearn.datasets import load_digits
+
+
+def dibujar_red(ancho, alto):
+    """La red 64 → 128 (ReLU) → 10 del notebook (dibujo simplificado)."""
+    capas = [("Entrada", "64 píxeles (8×8)", 9, ARTICO), ("Oculta + ReLU", "128 neuronas", 7, ZAFIRO), ("Salida", "10 dígitos", 10, CORAL)]
+    xs = [0, 1, 2]
+    fig = go.Figure()
+    pos = []
+    for (nom, sub, k, c), x in zip(capas, xs):
+        ys = np.linspace(0.92, 0.08, k)
+        pos.append(ys if k == 10 else np.delete(ys, k // 2))   # hueco para «⋮»
+    for a in range(2):
+        for y0 in pos[a]:
+            for y1 in pos[a + 1]:
+                fig.add_trace(go.Scatter(x=[xs[a], xs[a + 1]], y=[y0, y1], mode="lines",
+                                         line=dict(color=REJILLA if a == 0 else ARTICO, width=1), hoverinfo="skip", showlegend=False))
+    for (nom, sub, k, c), x, ys in zip(capas, xs, pos):
+        fig.add_trace(go.Scatter(x=[x] * len(ys), y=ys, mode="markers", marker=dict(size=26, color=c, line=dict(color=ABETO, width=1.5)),
+                                 hoverinfo="skip", showlegend=False))
+        fig.add_annotation(x=x, y=1.06, text=f"<b>{nom}</b>", showarrow=False, font=dict(size=19, color=ABETO))
+        fig.add_annotation(x=x, y=-0.04, text=sub, showarrow=False, font=dict(size=17, color=GRIS))
+    # puntos suspensivos: capas que no caben enteras
+    for x in [0, 1]:
+        fig.add_annotation(x=x, y=0.5, text="⋮", showarrow=False, font=dict(size=34, color=ABETO))
+    for i, y in enumerate(pos[2]):
+        fig.add_annotation(x=2.13, y=y, text=str(i), showarrow=False, font=dict(size=15, color=GRIS), xanchor="left")
+    fig.add_annotation(x=0.5, y=-0.13, text="64 × 128 pesos", showarrow=False, font=dict(size=15, color=GRIS))
+    fig.add_annotation(x=1.5, y=-0.13, text="128 × 10 pesos", showarrow=False, font=dict(size=15, color=GRIS))
+    fig.update_layout(xaxis=dict(visible=False, range=[-0.25, 2.3]), yaxis=dict(visible=False, range=[-0.18, 1.12]),
+                      plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
+    mostrar(fig, ancho, alto)
 ```
 
 ## Plan de la sesión
@@ -100,30 +130,12 @@ red.score(X_prueba, y_prueba)   # exactitud ≈ 0.98
 :::
 ::: {.column width="48%"}
 ```{python}
-dig = load_digits()
-fig = make_subplots(rows=2, cols=5, horizontal_spacing=0.02, vertical_spacing=0.12,
-                    subplot_titles=[str(t) for t in dig.target[:10]])
-for i in range(10):
-    fig.add_trace(go.Heatmap(z=dig.images[i], colorscale=[[0, "white"], [1, PAVO_REAL]], zmin=0, zmax=16,
-                             showscale=False, xgap=1, ygap=1, hovertemplate="valor %{z:.0f}<extra></extra>"),
-                  i // 5 + 1, i % 5 + 1)
-for i in range(1, 11):
-    fig.layout[f"xaxis{'' if i == 1 else i}"].update(visible=False)
-    fig.layout[f"yaxis{'' if i == 1 else i}"].update(visible=False, autorange="reversed", scaleanchor=f"x{'' if i == 1 else i}")
-fig.update_annotations(font_size=20)
-fig.update_layout(margin=dict(l=0, r=0, t=30, b=0))
-mostrar(fig, 720, 330)
+dibujar_red(720, 600)
 ```
 
-::: {.muy-pequeno}
-Los primeros 10 dígitos de `load_digits`: cada imagen son 8 × 8 = **64 números** (de 0 a 16).
+::: {.pequeno}
+`MLPClassifier(hidden_layer_sizes=(128,))`: 64 entradas (los píxeles de una imagen de 8 × 8) → **128 neuronas** con ReLU → **10 salidas**, una por dígito. En total **9 610 parámetros** que la red aprende con `fit`.
 :::
-
-| scikit-learn | PyTorch (siguiente diapositiva) |
-|---|---|
-| `hidden_layer_sizes=(128,)` | `nn.Linear(64, 128), nn.ReLU(),`<br>`nn.Linear(128, 10)` |
-| `learning_rate_init=0.001` | `torch.optim.Adam(…, lr=0.001)` |
-| `red.fit(X, y)` | el bucle de entrenamiento |
 :::
 ::::
 
@@ -179,7 +191,7 @@ mostrar(fig, 800, 330)
 :::
 ::::
 
-## PyTorch: la misma red con `nn.Sequential`
+## PyTorch: la misma red con `nn.Sequential` {.compacta}
 
 :::: {.columns}
 ::: {.column width="48%"}
@@ -208,34 +220,14 @@ for epoca in range(500):
 :::
 ::: {.column width="52%"}
 ```{python}
-capas = [("Entrada", "64 píxeles (8×8)", 9, ARTICO), ("Oculta + ReLU", "128 neuronas", 7, ZAFIRO), ("Salida", "10 dígitos", 10, CORAL)]
-xs = [0, 1, 2]
-fig = go.Figure()
-pos = []
-for (nom, sub, k, c), x in zip(capas, xs):
-    ys = np.linspace(0.92, 0.08, k)
-    pos.append(ys if k == 10 else np.delete(ys, k // 2))   # hueco para «⋮»
-for a in range(2):
-    for y0 in pos[a]:
-        for y1 in pos[a + 1]:
-            fig.add_trace(go.Scatter(x=[xs[a], xs[a + 1]], y=[y0, y1], mode="lines",
-                                     line=dict(color=REJILLA if a == 0 else ARTICO, width=1), hoverinfo="skip", showlegend=False))
-for (nom, sub, k, c), x, ys in zip(capas, xs, pos):
-    fig.add_trace(go.Scatter(x=[x] * len(ys), y=ys, mode="markers", marker=dict(size=26, color=c, line=dict(color=ABETO, width=1.5)),
-                             hoverinfo="skip", showlegend=False))
-    fig.add_annotation(x=x, y=1.06, text=f"<b>{nom}</b>", showarrow=False, font=dict(size=19, color=ABETO))
-    fig.add_annotation(x=x, y=-0.04, text=sub, showarrow=False, font=dict(size=17, color=GRIS))
-# puntos suspensivos: capas que no caben enteras
-for x in [0, 1]:
-    fig.add_annotation(x=x, y=0.5, text="⋮", showarrow=False, font=dict(size=34, color=ABETO))
-for i, y in enumerate(pos[2]):
-    fig.add_annotation(x=2.13, y=y, text=str(i), showarrow=False, font=dict(size=15, color=GRIS), xanchor="left")
-fig.add_annotation(x=0.5, y=-0.13, text="64 × 128 pesos", showarrow=False, font=dict(size=15, color=GRIS))
-fig.add_annotation(x=1.5, y=-0.13, text="128 × 10 pesos", showarrow=False, font=dict(size=15, color=GRIS))
-fig.update_layout(xaxis=dict(visible=False, range=[-0.25, 2.3]), yaxis=dict(visible=False, range=[-0.18, 1.12]),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
-mostrar(fig, 760, 620)
+dibujar_red(760, 420)
 ```
+
+| scikit-learn | PyTorch |
+|---|---|
+| `hidden_layer_sizes=(128,)` | `nn.Linear(64, 128), nn.ReLU(),`<br>`nn.Linear(128, 10)` |
+| `learning_rate_init=0.001` | `torch.optim.Adam(…, lr=0.001)` |
+| `red.fit(X, y)` | el bucle de entrenamiento |
 
 ::: {.credito}
 Dibujo simplificado: solo se muestran algunas neuronas de la entrada y de la capa oculta (⋮).
@@ -280,20 +272,17 @@ Clic en la imagen para abrir el Hub en una pestaña nueva (huggingface.co no per
 ```python
 from transformers import pipeline
 
-clf = pipeline(
-    "image-classification",
-    model="kenil-patel-183/mnist-cnn-digit-classifier",
-    trust_remote_code=True  # trae su propia red convolucional
-)
+# 1. la tarea    2. el nombre del modelo en el Hub
+modelo = pipeline("tarea", model="usuario/nombre-del-modelo")
 
-preds = clf("digito.png", top_k=1)
-print(preds)       # p. ej. [{'label': '7', 'score': 0.998}]
-
-print(clf.model)   # la estructura de la red
+resultado = modelo(entrada)   # 3. usarlo: texto, imagen, audio…
+print(modelo.model)           # 4. mirar la estructura de la red
 ```
 
 ::: {.pequeno}
-Basta con la **tarea** y el **nombre del modelo** en el Hub. La primera vez el modelo se **descarga** (de unos MB a varios GB).
+- Basta con la **tarea** y el **nombre del modelo** en el Hub (huggingface.co/models)
+- La primera vez el modelo se **descarga** (de unos MB a varios GB); después ya está en la computadora
+- `pipeline` prepara la entrada, usa la red y traduce la salida a algo legible
 :::
 :::
 ::: {.column width="45%"}
@@ -308,50 +297,61 @@ Basta con la **tarea** y el **nombre del modelo** en el Hub. La primera vez el m
 :::
 ::::
 
-## ¿Cómo aprende a escribir un modelo de lenguaje?
+## Un clasificador de dígitos del Hub {.compacta}
 
 ```{python}
-import html
-mg = cargar("minigpt_quijote.json")
-curva = np.array(mg["curva"])
-pasos_m = [int(k) for k in mg["muestras"]]
-fig = make_subplots(rows=1, cols=2, column_widths=[0.42, 0.58], horizontal_spacing=0.06,
-                    specs=[[{"type": "xy"}, {"type": "xy"}]],
-                    subplot_titles=["Pérdida (entropía cruzada por carácter)", "Texto generado a partir de «En un lugar de la Mancha»"])
-titulos_sub = [a.to_plotly_json() for a in fig.layout.annotations]
-fig.add_trace(go.Scatter(x=curva[:, 0], y=curva[:, 1], name="entrenamiento", line=dict(color=ABETO, width=3)), 1, 1)
-fig.add_trace(go.Scatter(x=curva[:, 0], y=curva[:, 2], name="validación", line=dict(color=CORAL, width=3)), 1, 1)
-def texto_muestra(p):
-    t = html.escape(mg["muestras"][str(p)]).replace("\n", " ⏎ ")
-    lineas, linea = [], ""
-    for palabra in t.split(" "):
-        if len(linea) + len(palabra) > 52:
-            lineas.append(linea)
-            linea = ""
-        linea += palabra + " "
-    lineas.append(linea)
-    return "<br>".join(lineas[:9])
-pasos = []
-for p in pasos_m:
-    anot = [dict(x=0.6, y=0.95, xref="paper", yref="paper", text=f"<b>después de {p} pasos</b>", showarrow=False,
-                 font=dict(size=18, color=GRIS), xanchor="left"),
-            dict(x=0.6, y=0.84, xref="paper", yref="paper", text=texto_muestra(p), showarrow=False, align="left",
-                 xanchor="left", yanchor="top", font=dict(size=17, family="JetBrains Mono, monospace", color=PAVO_REAL))]
-    forma = [dict(type="line", xref="x", yref="paper", x0=p, x1=p, y0=0, y1=1, line=dict(color=GRIS, dash="dot", width=2))]
-    pasos.append(dict(method="relayout", label=str(p), args=[{"annotations": titulos_sub + anot, "shapes": forma}]))
-fig.update_layout(annotations=pasos[0]["args"][0]["annotations"],
-                  shapes=pasos[0]["args"][0]["shapes"], sliders=deslizador(pasos, prefijo="paso de entrenamiento: "),
-                  legend=dict(x=0.25, y=0.98, font=dict(size=15)), margin=dict(t=50))
-fig.update_xaxes(title_text="paso", row=1, col=1)
-fig.update_yaxes(range=[1, 5], row=1, col=1)
-fig.update_xaxes(visible=False, row=1, col=2)
-fig.update_yaxes(visible=False, row=1, col=2)
-mostrar(fig, 1500, 640)
+pasos = [("Imagen", "digito.png<br>28 × 28 píxeles<br>(de MNIST)", ENCAJE),
+         ("pipeline", "prepara la imagen<br>(tamaño, escala)", ARTICO),
+         ("Red convolucional", "ya entrenada con<br>dígitos de MNIST", ABETO),
+         ("Respuesta", "«7»<br>con 99.8 % de probabilidad", CORAL)]
+fig = go.Figure()
+for i, (t, d, c) in enumerate(pasos):
+    ct = texto_sobre(c)
+    x = i * 1.0
+    fig.add_shape(type="rect", x0=x, x1=x + 0.8, y0=0, y1=1, fillcolor=c, line=dict(width=0))
+    fig.add_annotation(x=x + 0.4, y=0.76, text=f"<b>{t}</b>", showarrow=False, font=dict(size=21, color=ct))
+    fig.add_annotation(x=x + 0.4, y=0.36, text=d, showarrow=False, font=dict(size=17, color=ct))
+    if i < 3:
+        fig.add_annotation(x=x + 0.98, y=0.5, ax=x + 0.82, ay=0.5, xref="x", yref="y", axref="x", ayref="y",
+                           showarrow=True, arrowhead=3, arrowwidth=3, arrowcolor=GRIS, text="")
+fig.update_layout(xaxis=dict(visible=False, range=[-0.05, 3.85]), yaxis=dict(visible=False, range=[-0.05, 1.05]),
+                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
+mostrar(fig, 1450, 200)
 ```
 
-::: {.pequeno}
-Un transformer diminuto (**833 115** parámetros, 4 capas, 4 cabezas) entrenado con los ~2 millones de caracteres de *Don Quijote* (dominio público, Proyecto Gutenberg) en una laptop, sin GPU, durante ~5 minutos: ¡de ruido a algo que *suena* a Cervantes! El modelo de la siguiente diapositiva aprende igual (predecir el siguiente token), pero con **1 800 veces** más parámetros y muchísimos más datos.
+:::: {.columns}
+::: {.column width="56%"}
+```python
+from datasets import load_dataset
+from transformers import pipeline
+
+mnist = load_dataset("ylecun/mnist", split="test[:10]")
+mnist[0]["image"].save("digito.png")   # una imagen de prueba
+
+clf = pipeline(
+    "image-classification",
+    model="kenil-patel-183/mnist-cnn-digit-classifier",
+    trust_remote_code=True  # trae su propia red convolucional
+)
+
+preds = clf("digito.png", top_k=1)
+print(preds)       # p. ej. [{'label': '7', 'score': 0.998}]
+print(clf.model)   # la estructura de la red
+```
 :::
+::: {.column width="44%"}
+::: {.pequeno}
+1. **Datos**: 10 imágenes de prueba de **MNIST** (70 000 dígitos de 28 × 28), descargadas del Hub con `datasets`
+2. **Modelo**: `pipeline` descarga la red ya entrenada: nosotros no entrenamos nada
+3. **Predecir**: con `top_k=3` vemos las 3 respuestas más probables y su probabilidad
+4. **Mirar por dentro**: `print(clf.model)` muestra sus capas convolucionales, de *pooling* y densas (sesión 5)
+:::
+
+::: {.caja-naranja .pequeno}
+`trust_remote_code=True` ejecuta código escrito por el autor del modelo: úsenlo solo con modelos de fuentes confiables.
+:::
+:::
+::::
 
 ## Un modelo de lenguaje que «piensa» {.compacta}
 
@@ -451,6 +451,52 @@ imagen = dibujante("a scarlet macaw flying over Mayan ruins",
 
 ::: {.caja-naranja .pequeno}
 Aprendió de millones de imágenes de internet sin permiso de sus autores (LAION). No generen imágenes de personas reales.
+:::
+:::
+::::
+
+## Repaso: el flujo de trabajo del aprendizaje automático {.compacta}
+
+```{python}
+etapas = [("1. Cargar<br>los datos", "load_digits()", ENCAJE),
+          ("2. Mirar<br>los datos", "plt.imshow(…)", ARTICO),
+          ("3. Separar y<br>preparar", "train_test_split(…)<br>StandardScaler()", ZAFIRO),
+          ("4. Entrenar", "red.fit(X_entreno,<br>y_entreno)", ABETO),
+          ("5. Curva de<br>pérdida", "red.loss_curve_", SALVIA),
+          ("6. Evaluar con<br>la prueba", "accuracy_score(…)<br>matriz de confusión", CORAL)]
+fig = go.Figure()
+for i, (titulo, codigo, color) in enumerate(etapas):
+    x = i * 1.0
+    fig.add_shape(type="rect", x0=x, x1=x + 0.8, y0=0, y1=1, fillcolor=color, line=dict(width=0))
+    fig.add_annotation(x=x + 0.4, y=0.5, text=f"<b>{titulo}</b>", showarrow=False, font=dict(size=21, color=texto_sobre(color)))
+    fig.add_annotation(x=x + 0.4, y=-0.1, text=codigo, showarrow=False, yanchor="top",
+                       font=dict(size=15, color=PAVO_REAL, family="JetBrains Mono, monospace"))
+    if i < len(etapas) - 1:
+        fig.add_annotation(x=x + 0.98, y=0.5, ax=x + 0.82, ay=0.5, xref="x", yref="y", axref="x", ayref="y",
+                           showarrow=True, arrowhead=3, arrowwidth=3, arrowcolor=GRIS, text="")
+# Iterar: de «evaluar» de vuelta a «entrenar»
+fig.add_shape(type="path", path="M 5.4,1.03 C 5.4,1.62 3.4,1.62 3.4,1.12", line=dict(color=CORAL_OSCURO, width=3, dash="dot"))
+fig.add_annotation(x=3.4, y=1.04, ax=3.4, ay=1.14, xref="x", yref="y", axref="x", ayref="y", showarrow=True,
+                   arrowhead=3, arrowwidth=3, arrowcolor=CORAL_OSCURO, text="")
+fig.add_annotation(x=4.4, y=1.47, text="<b>iterar</b>: cambiar hiperparámetros y volver a entrenar", showarrow=False,
+                   yanchor="bottom", font=dict(size=19, color=CORAL_OSCURO))
+fig.update_layout(xaxis=dict(visible=False, range=[-0.05, 5.85]), yaxis=dict(visible=False, range=[-0.62, 1.78]),
+                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
+mostrar(fig, 1500, 400)
+```
+
+:::: {.columns}
+::: {.column width="55%"}
+::: {.definicion .pequeno}
+**Parámetros e hiperparámetros**
+
+- Los **parámetros** (los 9 610 pesos y sesgos de nuestra red) los aprende la red sola con `fit`
+- Los **hiperparámetros** los elegimos nosotros: número de capas y de neuronas, tasa de aprendizaje, épocas… 🔧 Probar varios y quedarse con el que funcione mejor
+:::
+:::
+::: {.column width="45%"}
+::: {.caja-naranja .pequeno}
+Evalúen **siempre** con datos que la red no vio. Si prueban muchos hiperparámetros mirando la prueba, terminan «ajustándose» a ella: lo correcto es apartar también un conjunto de **validación**.
 :::
 :::
 ::::
