@@ -159,36 +159,65 @@ gato  → [0.19, −0.40, 0.91, …]   ← ¡cerca!
 :::
 ::: {.column width="56%"}
 ```{python}
-cubo = {"perro": (0, 0, 0), "perra": (1, 0, 0), "perros": (0, 1, 0), "perras": (1, 1, 0),
-        "gato": (0, 0, 1), "gata": (1, 0, 1), "gatos": (0, 1, 1), "gatas": (1, 1, 1)}
-fig = go.Figure()
-esquinas = list(cubo.values())
-for a in esquinas:
-    for b in esquinas:
-        if a < b and sum(abs(p - q) for p, q in zip(a, b)) == 1:      # las aristas del cubo
-            fig.add_trace(go.Scatter3d(x=[a[0], b[0]], y=[a[1], b[1]], z=[a[2], b[2]], mode="lines",
-                                       line=dict(color=ARTICO, width=5), hoverinfo="skip", showlegend=False))
-for animal, color in [(0, ABETO), (1, CORAL)]:
-    nombres = [w for w, v in cubo.items() if v[2] == animal]
-    fig.add_trace(go.Scatter3d(x=[cubo[w][0] for w in nombres], y=[cubo[w][1] for w in nombres], z=[cubo[w][2] for w in nombres],
-                               mode="markers+text", text=nombres, textposition="top center", showlegend=False,
-                               textfont=dict(size=20, color=oscurecer(color, 0.3)), marker=dict(size=10, color=color),
-                               hovertemplate="%{text}<extra></extra>"))
+from plotly.colors import sample_colorscale
+fig = make_subplots(rows=1, cols=2, horizontal_spacing=0.06,
+                    subplot_titles=["Palabras parecidas quedan cerca", "«Frío» y «caliente»: direcciones opuestas"])
 
+# 1. Vectores reales de GloVe (frutas, animales y países), proyectados en 2D con PCA
+nube = cargar("analogias_glove.json")["nube"]
+categorias, etiquetas = np.array(nube["categoria"]), np.array(nube["es"])
+elegidas = np.isin(categorias, ["frutas", "animales", "países"])
+centrado = np.array(nube["xyz"])[elegidas] - np.array(nube["xyz"])[elegidas].mean(axis=0)
+pc = centrado @ np.linalg.svd(centrado, full_matrices=False)[2][:2].T
+# Algunas palabras de cada grupo, con el lado de la etiqueta elegido para que no se encimen
+lado = {"caballo": "top center", "perro": "middle left", "gato": "middle left", "tigre": "middle right",
+        "serpiente": "middle left", "vaca": "middle right", "pez": "middle right",
+        "naranja": "middle left", "manzana": "middle right", "fresa": "middle left", "limón": "middle left",
+        "uva": "middle right", "banano": "middle right", "piña": "middle left",
+        "Francia": "top center", "Canadá": "middle left", "Japón": "middle right", "Nigeria": "middle left",
+        "España": "middle right", "México": "middle left", "Brasil": "middle right", "Guatemala": "middle left",
+        "Honduras": "middle right"}
+for cat, color in [("frutas", PISTACHO), ("animales", ABETO), ("países", CORAL)]:
+    m = (categorias[elegidas] == cat) & np.isin(etiquetas[elegidas], list(lado))
+    palabras = etiquetas[elegidas][m]
+    fig.add_trace(go.Scatter(x=pc[m, 0], y=pc[m, 1], mode="markers+text", text=palabras, name=cat,
+                             textposition=[lado[w] for w in palabras], textfont=dict(size=15, color=oscurecer(color, 0.3)),
+                             marker=dict(size=10, color=color), hovertemplate="%{text}<extra></extra>"), 1, 1)
 
-def eje(titulo, extremos):
-    return dict(title=dict(text=f"<b>{titulo}</b>", font=dict(size=18, color=ABETO)), tickvals=[0, 1], ticktext=extremos,
-                tickfont=dict(size=13, color=GRIS), range=[-0.25, 1.25], backgroundcolor="rgba(0,0,0,0)", gridcolor=REJILLA)
+# 2. Ilustrativo: la temperatura es una dirección; «frío» y «caliente» apuntan a lados opuestos
+direccion = np.array([0.87, 0.5])
+perpendicular = np.array([-0.5, 0.87])
+temperatura = [("helado", -2.4), ("frío", -1.6), ("fresco", -0.8), ("tibio", 0.0), ("cálido", 0.8), ("caliente", 1.6), ("hirviendo", 2.4)]
+extremo = 2.9 * direccion
+fig.add_trace(go.Scatter(x=[-extremo[0], extremo[0]], y=[-extremo[1], extremo[1]], mode="lines", showlegend=False,
+                         line=dict(color=ARTICO, width=3, dash="dot"), hoverinfo="skip"), 1, 2)
+for palabra, t in [("frío", -1.6), ("caliente", 1.6)]:
+    punta = t * direccion
+    fig.add_annotation(x=punta[0], y=punta[1], ax=0, ay=0, xref="x2", yref="y2", axref="x2", ayref="y2", showarrow=True,
+                       arrowhead=3, arrowsize=1.3, arrowwidth=4, arrowcolor=ZAFIRO if t < 0 else CORAL_OSCURO, text="")
+for k, (palabra, t) in enumerate(temperatura):
+    punto = t * direccion + (0.18 if k % 2 else -0.18) * perpendicular
+    color = sample_colorscale([[0, ABETO], [0.5, SALVIA], [1, CORAL_OSCURO]], [(t + 2.4) / 4.8])[0]
+    fig.add_trace(go.Scatter(x=[punto[0]], y=[punto[1]], mode="markers+text", text=[palabra], showlegend=False,
+                             textposition="top left" if k % 2 else "bottom right",
+                             textfont=dict(size=16, color=color),
+                             marker=dict(size=11, color=color), hovertemplate="%{text}<extra></extra>"), 1, 2)
+fig.add_trace(go.Scatter(x=[0], y=[0], mode="markers", marker=dict(size=7, color=GRIS), showlegend=False, hoverinfo="skip"), 1, 2)
 
-
-fig.update_layout(scene=dict(xaxis=eje("género", ["masculino", "femenino"]), yaxis=eje("número", ["singular", "plural"]),
-                             zaxis=eje("animal", ["perro", "gato"]), camera=dict(eye=dict(x=1.6, y=-1.5, z=0.9))),
-                  margin=dict(l=0, r=0, t=0, b=0))
-mostrar(fig, 820, 560)
+fig.update_xaxes(visible=False)
+fig.update_yaxes(visible=False)
+fig.update_xaxes(range=[-3.7, 4.7], row=1, col=1)
+fig.update_yaxes(scaleanchor="x2", range=[-2.2, 2.2], row=1, col=2)
+fig.update_xaxes(range=[-3.1, 3.8], row=1, col=2)
+fig.update_annotations(selector=dict(text="Palabras parecidas quedan cerca"), font=dict(size=18, color=ABETO))
+fig.update_annotations(selector=dict(text="«Frío» y «caliente»: direcciones opuestas"), font=dict(size=18, color=ABETO))
+fig.update_layout(legend=dict(orientation="h", x=0, y=-0.02, font=dict(size=15)), margin=dict(l=0, r=0, t=40, b=10),
+                  plot_bgcolor="rgba(0,0,0,0)")
+mostrar(fig, 860, 500)
 ```
 
 ::: {.pequeno}
-Cada **eje** guarda una propiedad del significado: género, número, perro o gato… Un modelo real tiene cientos o miles de ejes, y los **aprende solo**. ¡Gírenlo!
+**Izquierda:** vectores reales de GloVe (texto en inglés; etiquetas traducidas) proyectados en 2D: frutas, animales y países forman **grupos**. **Derecha** (ilustrativo): «frío» y «caliente» apuntan en direcciones **opuestas**, y las palabras intermedias quedan en orden sobre la misma línea.
 :::
 :::
 ::::
