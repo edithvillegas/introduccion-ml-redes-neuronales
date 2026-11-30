@@ -25,7 +25,6 @@ ae = cargar("autocodificador.json")
 3. *Pooling* y arquitectura de una red convolucional
 4. ¿Qué **aprenden** las redes convolucionales? (interpretabilidad)
 5. **Autocodificadores**: comprimir y reconstruir
-6. Práctica en Colab
 :::
 ::: {.column width="50%"}
 ::: {.definicion}

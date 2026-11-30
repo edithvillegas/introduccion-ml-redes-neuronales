@@ -53,8 +53,9 @@ plt.rcParams.update({
 '''.strip()
 
 
-def construir(nombre, celdas, gpu=False):
-    for version in ("notebooks", "soluciones"):
+def construir(nombre, celdas, gpu=False, soluciones=True):
+    """soluciones=False: solo la versión para estudiantes (para notebooks que ya vienen resueltos)."""
+    for version in ("notebooks", "soluciones") if soluciones else ("notebooks",):
         archivo = f"{nombre}.ipynb" if version == "notebooks" else f"{nombre}_soluciones.ipynb"
         nb = nbf.v4.new_notebook()
         nb.metadata = {
