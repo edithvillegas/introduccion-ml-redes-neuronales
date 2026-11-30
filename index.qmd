@@ -63,17 +63,14 @@ La neurona artificial y el perceptrón · XOR · redes multicapa · aproximació
 Convolución paso a paso · filtros · *pooling* · arquitecturas · qué aprenden las redes (interpretabilidad, circuitos) · ejemplos adversarios · autocodificadores y espacio latente.
 
 [Diapositivas](diapositivas/05_redes_convolucionales.html){.btn .btn-primary .btn-sm}
-[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/notebooks/05_redes_convolucionales.ipynb)
-[Soluciones](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/soluciones/05_redes_convolucionales_soluciones.ipynb){.small}
 :::
 
 ::: {.tarjeta-sesion}
 ## 6. Práctica: Python, PyTorch y Hugging Face
-Repaso de Python · tensores y *autograd* · `pipeline` · ajuste fino de BETO con reseñas en español · un mini-GPT entrenado con el Quijote · demos con Gradio.
+Una red neuronal con scikit-learn (dígitos escritos a mano y cáncer de mama) · la misma red en PyTorch, entrenada en GPU · modelos de Hugging Face que reconocen dígitos, razonan (DeepSeek-R1) y dibujan (SD-Turbo). Notebook ya resuelto: solo hay que experimentar.
 
 [Diapositivas](diapositivas/06_practica_huggingface.html){.btn .btn-primary .btn-sm}
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/notebooks/06_huggingface.ipynb)
-[Soluciones](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/soluciones/06_huggingface_soluciones.ipynb){.small}
 :::
 
 ::: {.tarjeta-sesion}

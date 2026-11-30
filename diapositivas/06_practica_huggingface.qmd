@@ -1,12 +1,13 @@
 ---
 title: "Práctica: Python, PyTorch y Hugging Face"
-subtitle: "Usa, ajusta y crea tus propios modelos"
+subtitle: "Redes neuronales con scikit-learn, PyTorch y Hugging Face"
 author: "Edith Natalia Villegas García · ICTP"
-description: "Repaso de Python, tensores y autograd en PyTorch, pipelines de Hugging Face, ajuste fino de BETO y un mini-GPT entrenado con el Quijote."
+description: "Una red neuronal con scikit-learn (dígitos y cáncer de mama), la misma red en PyTorch entrenada en GPU, y modelos de Hugging Face: un clasificador de dígitos, DeepSeek-R1-Distill-Qwen-1.5B y SD-Turbo."
 ---
 
 ```{python}
 from graficas import *
+from sklearn.datasets import load_digits
 ```
 
 ## Plan de la sesión
@@ -14,13 +15,10 @@ from graficas import *
 :::: {.columns}
 ::: {.column width="50%"}
 1. Estas diapositivas
-2. Notebook *06 · Hugging Face*:
-   - Python en 5 minutos
-   - PyTorch: tensores y *autograd*
-   - Modelos listos para usar con `pipeline`
-   - **Ajustar** BETO para clasificar reseñas en español
-   - **Crear** un GPT diminuto que escribe como Cervantes
-   - (Opcional) compartir tu modelo con una demo de Gradio
+2. Notebook *06 · Práctica*:
+   - **scikit-learn**: una red neuronal que reconoce dígitos escritos a mano, y otra con datos de cáncer de mama
+   - **PyTorch**: la misma red, entrenada en la **GPU**
+   - **Hugging Face**: modelos ya entrenados que reconocen dígitos, razonan y dibujan
 :::
 ::: {.column width="50%"}
 ::: {.definicion}
@@ -29,7 +27,7 @@ from graficas import *
 1. Abran el notebook desde la página del curso → **Abrir en Colab**
 2. *Archivo → Guardar una copia en Drive*
 3. *Entorno de ejecución → Cambiar tipo de entorno → GPU T4*
-4. Ejecuten las celdas en orden. ¡Los errores son normales! Lean el mensaje: casi siempre dice qué pasó.
+4. Ejecuten las celdas en orden. **Todo el código ya funciona**: su trabajo es mirar y cambiar los números marcados con 🔧
 :::
 :::
 ::::
@@ -74,6 +72,61 @@ pares = [n for n in range(10) if n % 2 == 0]
 
 [Python a fondo: sesiones con **Daniela Pinto**]{.adelante}
 
+## scikit-learn: una red neuronal en pocas líneas {.compacta}
+
+:::: {.columns}
+::: {.column width="52%"}
+```python
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+from sklearn.neural_network import MLPClassifier
+
+digitos = load_digits()         # 1797 imágenes de 8×8
+X = digitos.data / 16           # 64 números entre 0 y 1
+X_entreno, X_prueba, y_entreno, y_prueba = \
+    train_test_split(X, digitos.target, test_size=0.2)
+
+red = MLPClassifier(hidden_layer_sizes=(128,),
+                    learning_rate_init=0.001, max_iter=200)
+red.fit(X_entreno, y_entreno)   # entrenar
+red.score(X_prueba, y_prueba)   # exactitud ≈ 0.98
+```
+
+::: {.pequeno}
+- `hidden_layer_sizes=(128,)`: **una** capa oculta de 128 neuronas (ReLU); `(128, 64)` serían dos
+- `learning_rate_init`: la **tasa de aprendizaje** del descenso de gradiente
+- `max_iter`: el número de **épocas** (pasadas por los datos)
+:::
+:::
+::: {.column width="48%"}
+```{python}
+dig = load_digits()
+fig = make_subplots(rows=2, cols=5, horizontal_spacing=0.02, vertical_spacing=0.12,
+                    subplot_titles=[str(t) for t in dig.target[:10]])
+for i in range(10):
+    fig.add_trace(go.Heatmap(z=dig.images[i], colorscale=[[0, "white"], [1, PAVO_REAL]], zmin=0, zmax=16,
+                             showscale=False, xgap=1, ygap=1, hovertemplate="valor %{z:.0f}<extra></extra>"),
+                  i // 5 + 1, i % 5 + 1)
+for i in range(1, 11):
+    fig.layout[f"xaxis{'' if i == 1 else i}"].update(visible=False)
+    fig.layout[f"yaxis{'' if i == 1 else i}"].update(visible=False, autorange="reversed", scaleanchor=f"x{'' if i == 1 else i}")
+fig.update_annotations(font_size=20)
+fig.update_layout(margin=dict(l=0, r=0, t=30, b=0))
+mostrar(fig, 720, 330)
+```
+
+::: {.muy-pequeno}
+Los primeros 10 dígitos de `load_digits`: cada imagen son 8 × 8 = **64 números** (de 0 a 16).
+:::
+
+| scikit-learn | PyTorch (siguiente diapositiva) |
+|---|---|
+| `hidden_layer_sizes=(128,)` | `nn.Linear(64, 128), nn.ReLU(),`<br>`nn.Linear(128, 10)` |
+| `learning_rate_init=0.001` | `torch.optim.Adam(…, lr=0.001)` |
+| `red.fit(X, y)` | el bucle de entrenamiento |
+:::
+::::
+
 ## PyTorch: NumPy + GPU + derivadas automáticas
 
 :::: {.columns}
@@ -81,10 +134,11 @@ pares = [n for n in range(10) if n % 2 == 0]
 ```python
 import torch
 
-x = torch.tensor([[1., 2.], [3., 4.]])
-x.shape                     # torch.Size([2, 2])
-x @ x.T                     # producto de matrices
-x.to("cuda")                # ¡a la GPU!
+dispositivo = "cuda" if torch.cuda.is_available() else "cpu"
+
+X = torch.tensor(X_entreno, dtype=torch.float32)
+X = X.to(dispositivo)       # ¡a la GPU!
+X.shape                     # torch.Size([1437, 64])
 
 # Autograd: retropropagación automática
 w = torch.tensor(1.0, requires_grad=True)
@@ -125,7 +179,7 @@ mostrar(fig, 800, 330)
 :::
 ::::
 
-## PyTorch: un modelo es una clase `nn.Module`
+## PyTorch: la misma red con `nn.Sequential`
 
 :::: {.columns}
 ::: {.column width="48%"}
@@ -133,26 +187,28 @@ mostrar(fig, 800, 330)
 import torch.nn as nn
 
 modelo = nn.Sequential(
-    nn.Linear(784, 128), nn.ReLU(),
-    nn.Linear(128, 10))
+    nn.Linear(64, 128), nn.ReLU(),
+    nn.Linear(128, 10)).to(dispositivo)
+print(modelo)
 
-opt = torch.optim.Adam(modelo.parameters(), lr=1e-3)
-for x, y in datos:
-    perdida = nn.functional.cross_entropy(modelo(x), y)
+opt = torch.optim.Adam(modelo.parameters(), lr=0.001)
+for epoca in range(500):
+    perdida = nn.functional.cross_entropy(modelo(X), y)
     opt.zero_grad()
-    perdida.backward()
-    opt.step()
+    perdida.backward()      # gradientes
+    opt.step()              # ajustar los pesos
 ```
 
 ::: {.pequeno}
-- `nn.Linear(784, 128)`: cada una de las 128 neuronas se conecta con los 784 píxeles (28 × 28) → 784 × 128 pesos + 128 sesgos
+- `nn.Linear(64, 128)`: cada una de las 128 neuronas se conecta con los 64 píxeles (8 × 8) → 64 × 128 pesos + 128 sesgos
 - `nn.ReLU()`: la activación entre capas
 - 10 salidas: una por dígito (0–9)
+- En total **9 610 parámetros**: los mismos que la red de scikit-learn
 :::
 :::
 ::: {.column width="52%"}
 ```{python}
-capas = [("Entrada", "784 píxeles", 9, ARTICO), ("Oculta + ReLU", "128 neuronas", 7, ZAFIRO), ("Salida", "10 dígitos", 10, CORAL)]
+capas = [("Entrada", "64 píxeles (8×8)", 9, ARTICO), ("Oculta + ReLU", "128 neuronas", 7, ZAFIRO), ("Salida", "10 dígitos", 10, CORAL)]
 xs = [0, 1, 2]
 fig = go.Figure()
 pos = []
@@ -174,7 +230,7 @@ for x in [0, 1]:
     fig.add_annotation(x=x, y=0.5, text="⋮", showarrow=False, font=dict(size=34, color=ABETO))
 for i, y in enumerate(pos[2]):
     fig.add_annotation(x=2.13, y=y, text=str(i), showarrow=False, font=dict(size=15, color=GRIS), xanchor="left")
-fig.add_annotation(x=0.5, y=-0.13, text="784 × 128 pesos", showarrow=False, font=dict(size=15, color=GRIS))
+fig.add_annotation(x=0.5, y=-0.13, text="64 × 128 pesos", showarrow=False, font=dict(size=15, color=GRIS))
 fig.add_annotation(x=1.5, y=-0.13, text="128 × 10 pesos", showarrow=False, font=dict(size=15, color=GRIS))
 fig.update_layout(xaxis=dict(visible=False, range=[-0.25, 2.3]), yaxis=dict(visible=False, range=[-0.18, 1.12]),
                   plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
@@ -192,7 +248,7 @@ Dibujo simplificado: solo se muestran algunas neuronas de la entrada y de la cap
 :::: {.columns}
 ::: {.column width="50%"}
 - **Hub**: millones de **modelos**, **datos** y **demos** (*Spaces*) abiertos. ¡Las demos de la primera clase eran Spaces!
-- Bibliotecas: `transformers` (modelos), `datasets` (datos), `gradio` (demos web)
+- Bibliotecas: `transformers` (modelos), `datasets` (datos), `diffusers` (generar imágenes)
 - Cada modelo tiene una **tarjeta**: datos de entrenamiento, uso, **licencia**, limitaciones y sesgos
 
 ::: {.caja}
@@ -224,103 +280,35 @@ Clic en la imagen para abrir el Hub en una pestaña nueva (huggingface.co no per
 ```python
 from transformers import pipeline
 
-sentimiento = pipeline("text-classification",
-    model="nlptown/bert-base-multilingual-uncased-sentiment")
-sentimiento("¡Me encantó la clase de redes neuronales!")
-# [{'label': '5 stars', 'score': 0.89}]
+clf = pipeline(
+    "image-classification",
+    model="kenil-patel-183/mnist-cnn-digit-classifier",
+    trust_remote_code=True  # trae su propia red convolucional
+)
 
-clasificador = pipeline("zero-shot-classification",
-    model="MoritzLaurer/mDeBERTa-v3-base-mnli-xnli")
-clasificador("El equipo ganó el partido 3 a 1.",
-             candidate_labels=["deportes", "política", "ciencia"])
-# deportes: 0.67
+preds = clf("digito.png", top_k=1)
+print(preds)       # p. ej. [{'label': '7', 'score': 0.998}]
 
-vision = pipeline("image-classification",
-                  model="google/vit-base-patch16-224")
-vision("guacamaya.jpg")   # macaw: 0.99
+print(clf.model)   # la estructura de la red
 ```
+
+::: {.pequeno}
+Basta con la **tarea** y el **nombre del modelo** en el Hub. La primera vez el modelo se **descarga** (de unos MB a varios GB).
+:::
 :::
 ::: {.column width="45%"}
 | Tarea | Ejemplo |
 |---|---|
+| `image-classification` | ¿qué dígito es? ¿qué hay en la foto? |
+| `text-generation` | chat, preguntas, poemas |
 | `text-classification` | sentimiento, spam |
-| `zero-shot-classification` | etiquetas que tú inventas |
 | `fill-mask` | adivinar `[MASK]` (BETO) |
-| `token-classification` | nombres de personas, lugares |
-| `text-generation` | chat, traducción, resúmenes |
-| `image-classification` | ¿qué hay en la foto? |
 | `automatic-speech-recognition` | voz → texto (Whisper) |
-
-::: {.credito}
-Resultados reales de estos modelos (ejecutados al preparar el curso).
-:::
+| `text-to-image` (`diffusers`) | generar imágenes |
 :::
 ::::
 
-## ¿Qué hace `pipeline` por dentro?
-
-```{python}
-pasos = [("Texto", "«¡Me encantó la clase!»", ENCAJE), ("Tokenizador", "AutoTokenizer →<br>ids [101, 1325, …]", ABETO),
-         ("Modelo", "AutoModelFor… →<br>logits [−2.1, …, 3.4]", CORAL), ("Posprocesamiento", "softmax →<br>«5 estrellas»: 89 %", ZAFIRO)]
-fig = go.Figure()
-for i, (t, d, c) in enumerate(pasos):
-    ct = texto_sobre(c)
-    x = i * 1.0
-    fig.add_shape(type="rect", x0=x, x1=x + 0.8, y0=0, y1=1, fillcolor=c, line=dict(width=0))
-    fig.add_annotation(x=x + 0.4, y=0.72, text=f"<b>{t}</b>", showarrow=False, font=dict(size=21, color=ct))
-    fig.add_annotation(x=x + 0.4, y=0.35, text=d, showarrow=False, font=dict(size=17, color=ct))
-    if i < 3:
-        fig.add_annotation(x=x + 0.98, y=0.5, ax=x + 0.82, ay=0.5, xref="x", yref="y", axref="x", ayref="y",
-                           showarrow=True, arrowhead=3, arrowwidth=3, arrowcolor=GRIS, text="")
-fig.update_layout(xaxis=dict(visible=False, range=[-0.05, 3.85]), yaxis=dict(visible=False, range=[-0.05, 1.05]),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
-mostrar(fig, 1450, 260)
-```
-
-```python
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
-nombre = "nlptown/bert-base-multilingual-uncased-sentiment"
-tokenizador = AutoTokenizer.from_pretrained(nombre)
-modelo = AutoModelForSequenceClassification.from_pretrained(nombre)
-
-entrada = tokenizador("¡Me encantó la clase!", return_tensors="pt")
-logits = modelo(**entrada).logits
-probs = logits.softmax(dim=-1)          # ¡la misma softmax de antes!
-```
-
-## Crear tu propio modelo, opción 1: ajuste fino
-
-:::: {.columns}
-::: {.column width="50%"}
-**Aprendizaje por transferencia** (*transfer learning*):
-
-1. Partir de un modelo **preentrenado** (BETO ya "sabe" español)
-2. Cambiar la última capa por una nueva **cabeza** para nuestra tarea
-3. **Ajustar** todos los pesos con pocos datos etiquetados
-
-```python
-modelo = AutoModelForSequenceClassification.from_pretrained(
-    "dccuchile/bert-base-spanish-wwm-cased", num_labels=2)
-entrenador = Trainer(model=modelo, args=argumentos,
-                     train_dataset=entreno, eval_dataset=prueba,
-                     compute_metrics=exactitud)
-entrenador.train()
-```
-:::
-::: {.column width="50%"}
-::: {.definicion}
-**En el notebook:** reseñas de productos de Amazon en español (1–5 estrellas) → **positiva o negativa**.
-
-Con ~4 000 ejemplos y ~2 minutos de GPU llegarán a más de 90 % de exactitud.
-:::
-
-::: {.caja-naranja .pequeno}
-Pregúntense: ¿de dónde vienen los datos? ¿Funcionará igual con español de Honduras, con voseo, con regionalismos? ¿Con reseñas escritas por personas mayores? **Evalúen por grupo** cuando puedan.
-:::
-:::
-::::
-
-## Crear tu propio modelo, opción 2: un GPT desde cero
+## ¿Cómo aprende a escribir un modelo de lenguaje?
 
 ```{python}
 import html
@@ -362,44 +350,107 @@ mostrar(fig, 1500, 640)
 ```
 
 ::: {.pequeno}
-Entrenamos el mismo código del notebook (un transformer de **833 115** parámetros, 4 capas, 4 cabezas) con los ~2 millones de caracteres de *Don Quijote* (dominio público, Proyecto Gutenberg) en una laptop, sin GPU, durante ~5 minutos. ¡De ruido a algo que *suena* a Cervantes!
+Un transformer diminuto (**833 115** parámetros, 4 capas, 4 cabezas) entrenado con los ~2 millones de caracteres de *Don Quijote* (dominio público, Proyecto Gutenberg) en una laptop, sin GPU, durante ~5 minutos: ¡de ruido a algo que *suena* a Cervantes! El modelo de la siguiente diapositiva aprende igual (predecir el siguiente token), pero con **1 800 veces** más parámetros y muchísimos más datos.
 :::
 
-## Compartir: demos con Gradio y el Hub
+## Un modelo de lenguaje que «piensa» {.compacta}
 
 :::: {.columns}
-::: {.column width="50%"}
+::: {.column width="54%"}
 ```python
-import gradio as gr
+chat = pipeline("text-generation",
+    model="deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
+    dtype=torch.float16, device="cuda")
+print(chat.model)
 
-def clasificar(texto):
-    probs = predecir(texto)            # tu modelo
-    return {"negativa": probs[0], "positiva": probs[1]}
-
-gr.Interface(fn=clasificar, inputs="text",
-             outputs="label").launch(share=True)
+mensajes = [{"role": "user",
+             "content": "¿Cuánto es 17 × 23? Explica paso a paso."}]
+respuesta = chat(mensajes, max_new_tokens=600,
+                 do_sample=True, temperature=0.6)
+print(respuesta[0]["generated_text"][-1]["content"])
 ```
 
-Así se construyen los *Spaces* que usamos en la primera clase.
+::: {.pequeno}
+- **1 500 millones** de parámetros (nuestra red de dígitos: 9 610). Cabe en la GPU de Colab o en una laptop (más lento)
+- **Destilado**: aprendió a imitar el razonamiento de DeepSeek-R1, un modelo 450 veces más grande
+- Antes de responder escribe su **pensamiento** y lo cierra con `</think>`
+- 🔧 Para jugar: la pregunta, `temperature` y `max_new_tokens`
+:::
+:::
+::: {.column width="46%"}
+```{.python filename="print(chat.model) (abreviado)"}
+Qwen2ForCausalLM(
+  (model): Qwen2Model(
+    (embed_tokens): Embedding(151936, 1536)
+    (layers): ModuleList(
+      (0-27): 28 x Qwen2DecoderLayer(
+        (self_attn): Qwen2Attention(…)
+        (mlp): Qwen2MLP(…)
+        …
+      )
+    )
+    …
+  )
+  (lm_head): Linear(in_features=1536,
+                    out_features=151936)
+)
+```
 
+::: {.pequeno}
+**28 bloques transformer** (atención + red densa), como en la sesión de transformers. La salida: una puntuación para cada uno de los **151 936 tokens** posibles.
+:::
+
+::: {.caja-naranja .pequeno}
+Los modelos pequeños se equivocan con mucha seguridad: **siempre verifiquen**.
+:::
+:::
+::::
+
+## Generar imágenes: SD-Turbo {.compacta}
+
+```{python}
+pasos = [("Texto", "«a scarlet macaw<br>flying over<br>Mayan ruins»", ENCAJE),
+         ("Codificador de texto", "convierte la frase<br>en números", ABETO),
+         ("U-Net", "quita el ruido de un<br>espacio latente 64×64<br>(¡en 1 paso!)", CORAL),
+         ("Decodificador (VAE)", "latente → imagen<br>de 512 × 512", ZAFIRO)]
+fig = go.Figure()
+for i, (t, d, c) in enumerate(pasos):
+    ct = texto_sobre(c)
+    x = i * 1.0
+    fig.add_shape(type="rect", x0=x, x1=x + 0.8, y0=0, y1=1, fillcolor=c, line=dict(width=0))
+    fig.add_annotation(x=x + 0.4, y=0.78, text=f"<b>{t}</b>", showarrow=False, font=dict(size=21, color=ct))
+    fig.add_annotation(x=x + 0.4, y=0.38, text=d, showarrow=False, font=dict(size=17, color=ct))
+    if i < 3:
+        fig.add_annotation(x=x + 0.98, y=0.5, ax=x + 0.82, ay=0.5, xref="x", yref="y", axref="x", ayref="y",
+                           showarrow=True, arrowhead=3, arrowwidth=3, arrowcolor=GRIS, text="")
+fig.update_layout(xaxis=dict(visible=False, range=[-0.05, 3.85]), yaxis=dict(visible=False, range=[-0.05, 1.05]),
+                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
+mostrar(fig, 1450, 230)
+```
+
+:::: {.columns}
+::: {.column width="56%"}
 ```python
-# Subir tu modelo a tu cuenta (opcional)
-from huggingface_hub import notebook_login
-notebook_login()                       # tu token personal
-entrenador.push_to_hub("mi-clasificador-resenas")
+from diffusers import AutoPipelineForText2Image
+
+dibujante = AutoPipelineForText2Image.from_pretrained(
+    "stabilityai/sd-turbo", torch_dtype=torch.float16,
+    variant="fp16").to("cuda")
+print(dibujante)
+
+imagen = dibujante("a scarlet macaw flying over Mayan ruins",
+                   num_inference_steps=1, guidance_scale=0.0).images[0]
 ```
 :::
-::: {.column width="50%"}
-::: {.caja-naranja}
-**Seguridad:** su *token* de Hugging Face es como una contraseña. Nunca lo escriban en un notebook compartido ni lo suban a GitHub.
+::: {.column width="44%"}
+::: {.pequeno}
+- Una versión pequeña y rápida de **Stable Diffusion**: ~1 300 millones de parámetros, una imagen en **un solo paso** (segundos en Colab)
+- Trabaja en el **espacio latente** de un autocodificador, como vimos en la sesión de redes convolucionales
+- 🔧 Para jugar: la descripción (mejor en inglés), la **semilla** y `num_inference_steps` (1 a 4)
 :::
 
-::: {.definicion}
-**Publicar de forma responsable**
-
-- Escriban una **tarjeta del modelo**: datos, uso previsto, limitaciones, sesgos conocidos
-- Elijan una **licencia**
-- Revisen que los datos no tengan información personal
+::: {.caja-naranja .pequeno}
+Aprendió de millones de imágenes de internet sin permiso de sus autores (LAION). No generen imágenes de personas reales.
 :::
 :::
 ::::
@@ -408,25 +459,23 @@ entrenador.push_to_hub("mi-clasificador-resenas")
 
 :::: {.columns}
 ::: {.column width="55%"}
-**Notebook *06 · Python, PyTorch y Hugging Face***
+**Notebook *06 · Práctica*** (ya resuelto: ¡a experimentar! 🔧)
 
 | Sección | Tiempo sugerido |
 |---|---|
-| 1. Python en 5 minutos | 5 min |
-| 2. PyTorch y *autograd* | 10 min |
-| 3. Pipelines | 10 min |
-| 4. Ajuste fino de BETO | 15 min |
-| 5. Mini-GPT del Quijote | 15 min |
-| 6. Retos y Gradio | el resto |
+| 1. scikit-learn: dígitos y cáncer de mama | 20 min |
+| 2. PyTorch en la GPU | 10 min |
+| 3. Hugging Face: dígitos y DeepSeek | 10 min |
+| 🔧 Para jugar: otros modelos e imágenes con SD-Turbo | el resto |
 :::
 ::: {.column width="45%"}
 ::: {.definicion}
 **Para seguir aprendiendo (gratis)**
 
 - Curso de Hugging Face (*LLM Course*), con traducciones al español: huggingface.co/learn
-- Andrej Karpathy, *Neural Networks: Zero to Hero* (videos; construye un GPT desde cero)
 - Tutoriales oficiales de PyTorch: pytorch.org/tutorials
-- *Dive into Deep Learning* (d2l.ai), libro interactivo
+- Guía de scikit-learn, redes neuronales: scikit-learn.org
+- Explorar modelos: huggingface.co/models
 :::
 :::
 ::::

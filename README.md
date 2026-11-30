@@ -21,8 +21,8 @@ Materiales de las sesiones de **Edith Natalia Villegas García** (ICTP): introdu
 | 2 | Introducción a la IA y al aprendizaje automático 2 | [ver](https://edithvillegas.github.io/introduccion-ml-redes-neuronales/diapositivas/02_fundamentos_ml.html) | — | — |
 | 3 | Linux, la terminal y git | [ver](https://edithvillegas.github.io/introduccion-ml-redes-neuronales/diapositivas/03_linux_terminal.html) | [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/notebooks/03_terminal_linux.ipynb) | [Colab](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/soluciones/03_terminal_linux_soluciones.ipynb) |
 | 4 | Teoría de redes neuronales | [ver](https://edithvillegas.github.io/introduccion-ml-redes-neuronales/diapositivas/04_redes_neuronales.html) | — | — |
-| 5 | Redes convolucionales y autocodificadores | [ver](https://edithvillegas.github.io/introduccion-ml-redes-neuronales/diapositivas/05_redes_convolucionales.html) | [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/notebooks/05_redes_convolucionales.ipynb) | [Colab](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/soluciones/05_redes_convolucionales_soluciones.ipynb) |
-| 6 | Práctica: Python, PyTorch y Hugging Face | [ver](https://edithvillegas.github.io/introduccion-ml-redes-neuronales/diapositivas/06_practica_huggingface.html) | [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/notebooks/06_huggingface.ipynb) | [Colab](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/soluciones/06_huggingface_soluciones.ipynb) |
+| 5 | Redes convolucionales y autocodificadores | [ver](https://edithvillegas.github.io/introduccion-ml-redes-neuronales/diapositivas/05_redes_convolucionales.html) | — | — |
+| 6 | Práctica: Python, PyTorch y Hugging Face | [ver](https://edithvillegas.github.io/introduccion-ml-redes-neuronales/diapositivas/06_practica_huggingface.html) | [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/notebooks/06_huggingface.ipynb) | ya resuelto |
 | 7 | Transformers y modelos de lenguaje | [ver](https://edithvillegas.github.io/introduccion-ml-redes-neuronales/diapositivas/07_transformers_lenguaje.html) | [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/notebooks/07_transformers_lenguaje.ipynb) | [Colab](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/soluciones/07_transformers_lenguaje_soluciones.ipynb) |
 
 ### Qué se ve en cada sesión
@@ -31,16 +31,16 @@ Materiales de las sesiones de **Edith Natalia Villegas García** (ICTP): introdu
 - **IA y aprendizaje automático (2):** aprendizaje supervisado, no supervisado (agrupamiento, reducción de dimensionalidad), autosupervisado y semisupervisado; clasificación vs. regresión; sobreajuste y generalización; preprocesamiento, escalado, fuga de datos e ingeniería de características; adelanto de redes neuronales, convolucionales y transformers; ética: sesgos por nombre en contratación y créditos, sesgos en medicina y genómica, paridad de género en los datos, algoritmos de mitigación, leyes (Ley de IA de la UE, UNESCO), medio ambiente, trabajo, artistas, vigilancia y deepfakes; interpretabilidad.
 - **Linux:** sistema operativo, sistema de archivos, comandos esenciales, tuberías, permisos, git, y C vs. Python vs. NumPy.
 - **Redes neuronales:** neurona artificial, funciones de activación, perceptrón y XOR, perceptrón multicapa, aproximación universal, funciones de pérdida, descenso de gradiente, retropropagación, sobreajuste y regularización, ImageNet, visualización de características, redes de Hopfield.
-- **Redes convolucionales:** convolución paso a paso, filtros, *pooling*, arquitecturas (LeNet → ResNet → ViT), filtros y mapas aprendidos, interpretabilidad (Distill), ejemplos adversarios, autocodificadores y espacio latente.
+- **Redes convolucionales:** convolución paso a paso, filtros, *pooling*, arquitectura de una red convolucional, filtros y mapas aprendidos, interpretabilidad (Distill), ejemplos adversarios, autocodificadores y espacio latente.
 - **Transformers:** modelos de lenguaje, tokens y el "impuesto" del español, vectores de palabras (rey − hombre + mujer ≈ reina; días de la semana y meses en círculo), BERT/BETO y GPT, atención, la arquitectura transformer, leyes de escala, de modelo a asistente, interpretabilidad (superposición, autocodificadores dispersos, circuitos, emociones y adulación), RNN/LSTM y alternativas (Mamba, RWKV, xLSTM, híbridos, difusión).
-- **Hugging Face:** Python en 5 minutos, PyTorch y *autograd*, `pipeline`, qué hay dentro de un *pipeline*, ajuste fino de BETO con reseñas en español, un mini-GPT entrenado desde cero con el Quijote, demos con Gradio.
+- **Práctica (scikit-learn, PyTorch y Hugging Face):** una red neuronal con `MLPClassifier` para dígitos escritos a mano y para cáncer de mama (visualizar datos, curva de aprendizaje, capas y tasa de aprendizaje, métricas); la misma red con `nn.Sequential` entrenada en GPU; `pipeline` de Hugging Face con un clasificador de dígitos, DeepSeek-R1-Distill-Qwen-1.5B y SD-Turbo para generar imágenes. Notebook ya resuelto, para experimentar.
 
 ## Para estudiantes
 
 1. Hagan clic en **Abrir en Colab** en la sesión correspondiente.
 2. En Colab: **Archivo → Guardar una copia en Drive** para guardar sus cambios.
-3. Para las sesiones 5–7: **Entorno de ejecución → Cambiar tipo de entorno de ejecución → GPU T4**.
-4. Ejecuten las celdas en orden con `Shift + Enter`. En cada **Ejercicio** escriban su código donde dice `# TU CÓDIGO AQUÍ`; la celda siguiente revisa la respuesta (✅ / ❌). Si se atoran, abran la **Pista**.
+3. Para las sesiones 6 y 7: **Entorno de ejecución → Cambiar tipo de entorno de ejecución → GPU T4**.
+4. Ejecuten las celdas en orden con `Shift + Enter`. El notebook 06 ya viene resuelto: cambien los números marcados con 🔧. En los notebooks 03 y 07, en cada **Ejercicio** escriban su código donde dice `# TU CÓDIGO AQUÍ`; la celda siguiente revisa la respuesta (✅ / ❌). Si se atoran, abran la **Pista**.
 
 ## Estructura del repositorio
 
@@ -57,9 +57,9 @@ Materiales de las sesiones de **Edith Natalia Villegas García** (ICTP): introdu
 ├── notebooks/                 # notebooks para estudiantes (Colab)
 ├── soluciones/                # notebooks resueltos
 ├── scripts/
-│   ├── fuentes_notebooks/     # código Python que genera los notebooks (versión estudiante + soluciones)
+│   ├── fuentes_notebooks/     # código Python que genera los notebooks (versión estudiante y, si hay ejercicios, soluciones)
 │   ├── precalcular_*.py       # regeneran diapositivas/datos/ (necesitan torch, transformers…)
-│   ├── minigpt.py             # el mini-GPT del notebook 06
+│   ├── minigpt.py             # el mini-GPT del Quijote (gráfica de la diapositiva 06)
 │   └── configurar_repo.py     # pone su usuario/repositorio de GitHub en los enlaces
 ├── assets/                    # tema visual (SCSS) y colores del código (paleta.theme)
 ├── requirements.txt           # para construir las diapositivas

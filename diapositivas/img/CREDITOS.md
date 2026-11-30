@@ -6,6 +6,7 @@ Todas las imágenes de terceros tienen licencias libres o están en el dominio p
 |---|---|---|---|
 | `foto_convolucion.jpg` | Guacamaya roja (*Ara macao cyanopterus*) en Copán, Honduras | Charles J. Sharp, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Scarlet_macaw_(Ara_macao_cyanopterus)_Copan.jpg) | CC BY-SA 4.0 |
 | `adversario_*.png` | Recorte de la foto anterior y ejemplo adversario generado con ResNet-18 (`scripts/precalcular_adversario.py`) | Derivado de Charles J. Sharp | CC BY-SA 4.0 |
+| `cara_astronauta.jpg` | Recorte de la cara de la astronauta Eileen Collins (retrato oficial) | NASA, vía la imagen de ejemplo `astronaut` de [scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut) ([original](https://flic.kr/p/r9qvLn)) | Dominio público |
 | `neurona_diagrama_es.svg` | Diagrama de una neurona con etiquetas en español | LadyofHats (original), traducción de Josell7, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Complete_neuron_cell_diagram_es.svg) | Dominio público |
 | `perceptron_mark1.jpg` | El *Mark I Perceptron* | National Museum of the U.S. Navy (330-PSA-80-60), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:330-PSA-80-60_(USN_710739)_(20897323365).jpg) | Dominio público |
 | `rosenblatt_1958_figura.png` | "Organization of a biological brain and a perceptron" | F. Rosenblatt, *The Design of an Intelligent Automaton* (1958), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Organization_of_a_biological_brain_and_a_perceptron.png) | Dominio público |
