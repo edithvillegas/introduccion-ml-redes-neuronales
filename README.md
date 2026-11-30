@@ -59,7 +59,7 @@ Materiales de las sesiones de **Edith Natalia Villegas García** (ICTP): introdu
 ├── scripts/
 │   ├── fuentes_notebooks/     # código Python que genera los notebooks (versión estudiante y, si hay ejercicios, soluciones)
 │   ├── precalcular_*.py       # regeneran diapositivas/datos/ (necesitan torch, transformers…)
-│   ├── minigpt.py             # el mini-GPT del Quijote (gráfica de la diapositiva 06)
+│   ├── minigpt.py             # un GPT diminuto entrenado con el Quijote (ya no se usa en las diapositivas)
 │   └── configurar_repo.py     # pone su usuario/repositorio de GitHub en los enlaces
 ├── assets/                    # tema visual (SCSS) y colores del código (paleta.theme)
 ├── requirements.txt           # para construir las diapositivas
