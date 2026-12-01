@@ -466,88 +466,6 @@ display(HTML(html_transformer_interactivo("transformer-interactivo-1")))
 Al principio, "banco" tiene **el mismo vector** (*embedding*) en las dos frases. Necesitamos que cada palabra pueda **mirar** a las demás e **incorporar información de su contexto**. Eso hace la **atención**.
 :::
 
-## El mecanismo de atención {.compacta}
-
-```{python}
-display(HTML(html_mecanismo_atencion()))
-```
-
-## El significado de "banco" se mueve {.compacta}
-
-:::: {.columns}
-::: {.column width="63%"}
-```{python}
-vec = {"parque": (-3.2, 2.0), "árbol": (-3.9, 0.9), "silla": (-2.4, 3.1), "jardín": (-4.1, 2.9),
-       "dinero": (3.2, 2.0), "cheque": (3.9, 0.9), "préstamo": (2.4, 3.1), "cuenta": (4.1, 2.9),
-       "el": (-0.5, -2.4), "del": (0.5, -2.6), "banco": (0.0, 1.0)}
-vec = {p: np.array(v) for p, v in vec.items()}
-fig = go.Figure()
-fig.add_shape(type="circle", x0=-5.1, x1=-1.6, y0=-0.1, y1=4.1, fillcolor=mezclar(SALVIA, 0.6), line=dict(width=0), layer="below")
-fig.add_shape(type="circle", x0=1.6, x1=5.1, y0=-0.1, y1=4.1, fillcolor=mezclar(CORAL, 0.72), line=dict(width=0), layer="below")
-fig.add_annotation(x=-3.35, y=4.45, text="<b>asientos y parques</b>", showarrow=False, font=dict(size=19, color=oscurecer(PISTACHO)))
-fig.add_annotation(x=3.35, y=4.45, text="<b>dinero y finanzas</b>", showarrow=False, font=dict(size=19, color=CORAL_OSCURO))
-for palabras, color in [(["parque", "árbol", "silla", "jardín"], PISTACHO),
-                        (["dinero", "cheque", "préstamo", "cuenta"], CORAL), (["el", "del"], GRIS)]:
-    fig.add_trace(go.Scatter(x=[vec[p][0] for p in palabras], y=[vec[p][1] for p in palabras], mode="markers+text",
-                             text=palabras, textposition="bottom center", marker=dict(size=13, color=color),
-                             textfont=dict(size=19, color=oscurecer(color, 0.4)), hoverinfo="skip", showlegend=False))
-fig.add_trace(go.Scatter(x=[0], y=[1], mode="markers", marker=dict(size=24, color="rgba(0,0,0,0)", line=dict(color=ZAFIRO, width=3)),
-                         hovertemplate="«banco» sin contexto<extra></extra>", showlegend=False))
-
-def estado(contexto):
-    """Posición de «banco» después de la atención y segmentos hacia las palabras que mira.
-    Pesos del mapa de atención: 0.6 «banco» + 0.4 contexto («el» y «del» tienen peso 0, así que no se dibujan)."""
-    b0 = vec["banco"]
-    if contexto is None:
-        fuentes, nuevo = [b0] * 2, b0
-    else:
-        fuentes = [b0, vec[contexto]]
-        nuevo = 0.6 * fuentes[0] + 0.4 * fuentes[1]
-    trazas = []
-    for f, ancho, color in zip(fuentes, [3, 5], [ZAFIRO, ABETO]):
-        trazas.append(go.Scatter(x=[nuevo[0], f[0]], y=[nuevo[1], f[1]], mode="lines",
-                                 line=dict(width=ancho, color=color), hoverinfo="skip", showlegend=False))
-    trazas.append(go.Scatter(x=[nuevo[0]], y=[nuevo[1]], mode="markers+text", text=["<b>banco</b>"], textposition="top center",
-                             marker=dict(size=26, color=ZAFIRO, line=dict(color=PAVO_REAL, width=2)),
-                             textfont=dict(size=24, color=PAVO_REAL), showlegend=False,
-                             hovertemplate="«banco» con contexto: (%{x:.2f}, %{y:.2f})<extra></extra>"))
-    return trazas
-
-n_fijas = len(fig.data)
-for t in estado(None):
-    fig.add_trace(t)
-pasos, cuadros = [], []
-for nombre, contexto in [("sin contexto", None), ("«el banco del parque»", "parque"), ("«el dinero del banco»", "dinero")]:
-    cuadros.append(go.Frame(name=nombre, data=estado(contexto), traces=list(range(n_fijas, n_fijas + 3))))
-    pasos.append(dict(method="animate", label=nombre,
-                      args=[[nombre], dict(mode="immediate", frame=dict(duration=700, redraw=False),
-                                           transition=dict(duration=700, easing="cubic-in-out"))]))
-fig.frames = cuadros
-fig.update_layout(xaxis=dict(visible=False, range=[-5.3, 5.3]), yaxis=dict(visible=False, range=[-3.3, 4.8]),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=10, r=10, t=10, b=10),
-                  sliders=deslizador(pasos, prefijo="Contexto: ", y=0.0, x=0.08, largo=0.84))
-mostrar(fig, 920, 680)
-```
-:::
-::: {.column width="37%"}
-- Cada palabra es un **vector**; aquí, en 2D para poder dibujarlo
-- Sin contexto, "banco" queda **entre** los dos significados
-
-::: {.fragment}
-- La atención lo reemplaza por un **promedio ponderado** con los pesos del mapa: banco′ = 0.6 · banco + 0.4 · parque (o dinero)
-- Así "banco" se **desplaza** hacia el significado que indica su contexto
-:::
-
-::: {.fragment .definicion .pequeno}
-Un transformer real hace esto con cientos de dimensiones (768 en BETO, que veremos enseguida), en paralelo para todas las palabras, con muchas cabezas y en cada capa.
-:::
-
-::: {.pequeno .gris}
-Muevan el deslizador. (Simplificación: aquí se mezclan los propios *embeddings*, como si v = x.)
-:::
-:::
-::::
-
 ## Atención: cada palabra mira a su contexto
 
 ```{=html}
@@ -646,84 +564,177 @@ display(HTML(html_absorbe()))
 Ahora "banco" **ya no es ambiguo**: lleva algo de "parque" o algo de "dinero". Un transformer repite esto en cada una de sus capas.
 :::
 
+## El mecanismo de atención {.compacta}
+
+```{python}
+display(HTML(html_mecanismo_atencion()))
+```
+
+## El significado de "banco" se mueve {.compacta}
+
+:::: {.columns}
+::: {.column width="63%"}
+```{python}
+vec = {"parque": (-3.2, 2.0), "árbol": (-3.9, 0.9), "silla": (-2.4, 3.1), "jardín": (-4.1, 2.9),
+       "dinero": (3.2, 2.0), "cheque": (3.9, 0.9), "préstamo": (2.4, 3.1), "cuenta": (4.1, 2.9),
+       "el": (-0.5, -2.4), "del": (0.5, -2.6), "banco": (0.0, 1.0)}
+vec = {p: np.array(v) for p, v in vec.items()}
+fig = go.Figure()
+fig.add_shape(type="circle", x0=-5.1, x1=-1.6, y0=-0.1, y1=4.1, fillcolor=mezclar(SALVIA, 0.6), line=dict(width=0), layer="below")
+fig.add_shape(type="circle", x0=1.6, x1=5.1, y0=-0.1, y1=4.1, fillcolor=mezclar(CORAL, 0.72), line=dict(width=0), layer="below")
+fig.add_annotation(x=-3.35, y=4.45, text="<b>asientos y parques</b>", showarrow=False, font=dict(size=19, color=oscurecer(PISTACHO)))
+fig.add_annotation(x=3.35, y=4.45, text="<b>dinero y finanzas</b>", showarrow=False, font=dict(size=19, color=CORAL_OSCURO))
+for palabras, color in [(["parque", "árbol", "silla", "jardín"], PISTACHO),
+                        (["dinero", "cheque", "préstamo", "cuenta"], CORAL), (["el", "del"], GRIS)]:
+    fig.add_trace(go.Scatter(x=[vec[p][0] for p in palabras], y=[vec[p][1] for p in palabras], mode="markers+text",
+                             text=palabras, textposition="bottom center", marker=dict(size=13, color=color),
+                             textfont=dict(size=19, color=oscurecer(color, 0.4)), hoverinfo="skip", showlegend=False))
+fig.add_trace(go.Scatter(x=[0], y=[1], mode="markers", marker=dict(size=24, color="rgba(0,0,0,0)", line=dict(color=ZAFIRO, width=3)),
+                         hovertemplate="«banco» sin contexto<extra></extra>", showlegend=False))
+
+def estado(contexto):
+    """Posición de «banco» después de la atención y segmentos hacia las palabras que mira.
+    Pesos del mapa de atención: 0.6 «banco» + 0.4 contexto («el» y «del» tienen peso 0, así que no se dibujan)."""
+    b0 = vec["banco"]
+    if contexto is None:
+        fuentes, nuevo = [b0] * 2, b0
+    else:
+        fuentes = [b0, vec[contexto]]
+        nuevo = 0.6 * fuentes[0] + 0.4 * fuentes[1]
+    trazas = []
+    for f, ancho, color in zip(fuentes, [3, 5], [ZAFIRO, ABETO]):
+        trazas.append(go.Scatter(x=[nuevo[0], f[0]], y=[nuevo[1], f[1]], mode="lines",
+                                 line=dict(width=ancho, color=color), hoverinfo="skip", showlegend=False))
+    trazas.append(go.Scatter(x=[nuevo[0]], y=[nuevo[1]], mode="markers+text", text=["<b>banco</b>"], textposition="top center",
+                             marker=dict(size=26, color=ZAFIRO, line=dict(color=PAVO_REAL, width=2)),
+                             textfont=dict(size=24, color=PAVO_REAL), showlegend=False,
+                             hovertemplate="«banco» con contexto: (%{x:.2f}, %{y:.2f})<extra></extra>"))
+    return trazas
+
+n_fijas = len(fig.data)
+for t in estado(None):
+    fig.add_trace(t)
+pasos, cuadros = [], []
+for nombre, contexto in [("sin contexto", None), ("«el banco del parque»", "parque"), ("«el dinero del banco»", "dinero")]:
+    cuadros.append(go.Frame(name=nombre, data=estado(contexto), traces=list(range(n_fijas, n_fijas + 3))))
+    pasos.append(dict(method="animate", label=nombre,
+                      args=[[nombre], dict(mode="immediate", frame=dict(duration=700, redraw=False),
+                                           transition=dict(duration=700, easing="cubic-in-out"))]))
+fig.frames = cuadros
+fig.update_layout(xaxis=dict(visible=False, range=[-5.3, 5.3]), yaxis=dict(visible=False, range=[-3.3, 4.8]),
+                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=10, r=10, t=10, b=10),
+                  sliders=deslizador(pasos, prefijo="Contexto: ", y=0.0, x=0.08, largo=0.84))
+mostrar(fig, 920, 680)
+```
+:::
+::: {.column width="37%"}
+- Cada palabra es un **vector**; aquí, en 2D para poder dibujarlo
+- Sin contexto, "banco" queda **entre** los dos significados
+
+::: {.fragment}
+- La atención lo reemplaza por un **promedio ponderado** con los pesos del mapa: banco′ = 0.6 · banco + 0.4 · parque (o dinero)
+- Así "banco" se **desplaza** hacia el significado que indica su contexto
+:::
+
+::: {.fragment .definicion .pequeno}
+Un transformer real hace esto con cientos de dimensiones (768 en BETO, que veremos enseguida), en paralelo para todas las palabras, con muchas cabezas y en cada capa.
+:::
+
+::: {.pequeno .gris}
+Muevan el deslizador. (Simplificación: aquí se mezclan los propios *embeddings*, como si v = x.)
+:::
+:::
+::::
+
 ## Atención real en BETO {.compacta}
 
 ```{python}
 att = cargar("atencion_beto.json")
-COLOR_A, COLOR_B = ZAFIRO, CORAL          # los dos sustantivos candidatos de cada par (siempre del mismo color)
-TEXTO_A, TEXTO_B = oscurecer(ZAFIRO, 0.45), CORAL_OSCURO
+TEXTO_A, TEXTO_B = oscurecer(ZAFIRO, 0.45), CORAL_OSCURO   # los dos sustantivos candidatos de cada par
+ejemplos = [(k, v) for k, par in enumerate(att["pares"]) for v in par["variantes"]]
+etiquetas_botones = ["«el» de Luis", "«la» de Luis", "«lo» perdí", "«la» perdí", "demasiado «alto»", "demasiado «pequeña»"]
 
-def legible(t):
-    return {"[CLS]": "[CLS]", "[SEP]": "[SEP]"}.get(t, t)
+def partir(frase, cambia, iq_palabra, ancho=44):
+    """La frase entre comillas, con la palabra que cambia en negritas y cortada en líneas de ~ancho caracteres."""
+    palabras = frase.split(" ")
+    palabras[iq_palabra] = palabras[iq_palabra].replace(cambia, f"<b>{cambia}</b>")
+    lineas, actual = [], ""
+    for w in palabras:
+        if actual and len(actual) + len(w) > ancho:
+            lineas.append(actual); actual = w
+        else:
+            actual = f"{actual} {w}".strip()
+    lineas.append(actual)
+    return "«" + "<br>".join(lineas) + "»"
 
-fig = make_subplots(rows=2, cols=1, vertical_spacing=0.3)
-estados = []                              # por par: ticks, anotaciones y resaltados de las dos filas
-for k, par in enumerate(att["pares"]):
-    v1 = par["variantes"][0]
-    i_a, i_b = v1["referente"], v1["alternativa"]   # sustantivo A (referente de la 1.ª frase) y B
-    ticks, notas, formas = {}, [], []
-    for fila, v in enumerate(par["variantes"], start=1):
-        n, iq = len(v["tokens"]), v["pregunta"]
-        colores = [COLOR_A if t == i_a else COLOR_B if t == i_b else ARTICO for t in range(n)]
-        fig.add_trace(go.Bar(x=list(range(n)), y=v["pesos"], marker=dict(color=colores), visible=(k == 0),
-                             text=[f"{w:.0%}" if w >= 0.05 else "" for w in v["pesos"]], textposition="outside",
-                             textfont=dict(size=18, color=PAVO_REAL), cliponaxis=False,
-                             customdata=[legible(t) for t in v["tokens"]],
-                             hovertemplate=f"«{v['tokens'][iq]}» mira a «%{{customdata}}»: %{{y:.1%}}<extra></extra>"),
-                      row=fila, col=1)
-        etiquetas = []
-        for t, tok in enumerate(v["tokens"]):
-            if t == iq:
-                etiquetas.append(f"<b>{tok}</b>")
-            elif t in (i_a, i_b):
-                etiquetas.append(f"<b><span style='color:{TEXTO_A if t == i_a else TEXTO_B}'>{tok}</span></b>")
-            elif tok in ("[CLS]", "[SEP]"):
-                etiquetas.append(f"<span style='color:{GRIS}'>{tok}</span>")
-            else:
-                etiquetas.append(tok)
-        eje = "xaxis" if fila == 1 else "xaxis2"
-        ticks[f"{eje}.tickvals"] = list(range(n))
-        ticks[f"{eje}.ticktext"] = etiquetas
-        ticks[f"{eje}.range"] = [-0.6, n - 0.4]
-        # Recuadro debajo de la palabra que «pregunta»
-        dom = "y domain" if fila == 1 else "y2 domain"
-        formas.append(dict(type="rect", xref="x" if fila == 1 else "x2", yref=dom, x0=iq - 0.5, x1=iq + 0.5, y0=-0.2, y1=-0.02,
-                           fillcolor=ENCAJE, line=dict(color=PAVO_REAL, width=2), layer="below"))
-        # Título de cada fila: la frase (con la palabra que cambia en negritas) y el resultado
-        palabras = v["frase"].split(" ")
-        cambia = v["tokens"][iq]
-        pos = [m for m, w in enumerate(palabras) if w.strip(".,") == cambia]
-        m = pos[-1] if cambia == "la" and len(pos) > 1 else pos[0]
-        palabras[m] = palabras[m].replace(cambia, f"<b>{cambia}</b>")
-        y_titulo = 1.0 if fila == 1 else 0.35
-        ref = v["referente"]
-        color_ref = TEXTO_A if ref == i_a else TEXTO_B
-        notas.append(dict(x=0, y=y_titulo, xref="paper", yref="paper", xanchor="left", yanchor="bottom", showarrow=False,
-                          text="«" + " ".join(palabras) + "»", font=dict(size=22, color=PAVO_REAL)))
-        notas.append(dict(x=1, y=y_titulo, xref="paper", yref="paper", xanchor="right", yanchor="bottom", showarrow=False,
-                          text=f"«<b>{cambia}</b>» → «<b><span style='color:{color_ref}'>{v['tokens'][ref]}</span></b>»: "
-                               f"<b>{v['pesos'][ref]:.0%}</b>", font=dict(size=22, color=PAVO_REAL)))
-    estados.append((ticks, notas, formas))
+fig = go.Figure()
+estados = []
+x_txt = 0.57                                     # columna de texto, a la derecha del mapa
+for e, (k, v) in enumerate(ejemplos):
+    par = att["pares"][k]
+    i_a, i_b = par["variantes"][0]["referente"], par["variantes"][0]["alternativa"]
+    toks, mapa, iq, ref, alt = v["tokens"], np.array(v["mapa"]), v["pregunta"], v["referente"], v["alternativa"]
+    n = len(toks)
+    texto_celdas = [[f"{w:.0%}" if w >= 0.3 else "" for w in fila] for fila in mapa]
+    fig.add_trace(go.Heatmap(z=mapa, x=list(range(n)), y=list(range(n)), colorscale=SECUENCIAL, zmin=0, zmax=1,
+                             text=texto_celdas, texttemplate="%{text}", textfont=dict(size=13), xgap=1, ygap=1,
+                             visible=(e == 0), customdata=[[[toks[r], toks[c]] for c in range(n)] for r in range(n)],
+                             colorbar=dict(title=dict(text="peso", side="top"), tickformat=".0%", tickvals=[0, 0.5, 1],
+                                           x=0.47, len=0.5, y=0.0, yanchor="bottom", thickness=16),
+                             hovertemplate="«%{customdata[0]}» mira a «%{customdata[1]}»: %{z:.1%}<extra></extra>"))
+    etiquetas = []
+    for t, tok in enumerate(toks):
+        if t == iq:
+            etiquetas.append(f"<b>{tok}</b>")
+        elif t in (i_a, i_b):
+            etiquetas.append(f"<b><span style='color:{TEXTO_A if t == i_a else TEXTO_B}'>{tok}</span></b>")
+        elif tok in ("[CLS]", "[SEP]"):
+            etiquetas.append(f"<span style='color:{GRIS}'>{tok}</span>")
+        else:
+            etiquetas.append(tok)
+    ejes = {"xaxis.tickvals": list(range(n)), "xaxis.ticktext": etiquetas, "xaxis.range": [-0.5, n - 0.5],
+            "yaxis.tickvals": list(range(n)), "yaxis.ticktext": etiquetas, "yaxis.range": [n - 0.5, -0.5]}
+    formas = [dict(type="rect", x0=-0.5, x1=n - 0.5, y0=iq - 0.5, y1=iq + 0.5, line=dict(color=CORAL_OSCURO, width=3)),
+              dict(type="rect", x0=ref - 0.5, x1=ref + 0.5, y0=iq - 0.5, y1=iq + 0.5, line=dict(color=CORAL, width=5))]
+    cambia = toks[iq]
+    palabras = v["frase"].split(" ")
+    pos = [m for m, w in enumerate(palabras) if w.strip(".,") == cambia]
+    m = pos[-1] if len(pos) > 1 else pos[0]       # en «…que la de Luis» y «…luego la perdí», el segundo «la»
+    color_ref = TEXTO_A if ref == i_a else TEXTO_B
+    color_alt = TEXTO_B if ref == i_a else TEXTO_A
+    notas = [
+        dict(x=x_txt, y=0.99, text=partir(v["frase"], cambia, m, 40), font=dict(size=24, color=PAVO_REAL)),
+        dict(x=x_txt, y=0.755, text=f"Fila de «<b>{cambia}</b>» (recuadro coral): mira a "
+                                     f"«<b><span style='color:{color_ref}'>{toks[ref]}</span></b>» con <b>{100 * mapa[iq, ref]:.0f} %</b>",
+             font=dict(size=22, color=PAVO_REAL)),
+        dict(x=x_txt, y=0.69, text=f"y a «<span style='color:{color_alt}'>{toks[alt]}</span>», el otro sustantivo, "
+                                    f"solo {100 * mapa[iq, alt]:.0f} %", font=dict(size=20, color=GRIS)),
+        dict(x=x_txt, y=0.56, text="<b>Cómo leer el mapa</b><br>fila = palabra que pregunta · columna = a quién mira<br>"
+                                    "cada fila suma 100 % · más oscuro = más atención", font=dict(size=19, color=PAVO_REAL)),
+        dict(x=x_txt, y=0.33, text="<b>BETO</b>: transformer entrenado con textos en español<br>(U. de Chile, 2020). "
+                                    "Pesos <b>reales</b> de su <b>capa 6, cabeza 12</b>:<br>de sus 144 cabezas (12 capas × 12), "
+                                    "la que mejor conecta<br>cada palabra con su sustantivo. ¡Nadie programó esta regla!",
+             font=dict(size=19, color=PAVO_REAL)),
+        dict(x=x_txt, y=0.07, text="Cada par de frases cambia <b>una sola palabra</b>, y su <b>género</b><br>decide a quién mira. "
+                                    "[CLS] y [SEP]: marcas que BETO agrega.", font=dict(size=18, color=GRIS)),
+    ]
+    for nota in notas:
+        nota.update(xref="paper", yref="paper", xanchor="left", yanchor="top", align="left", showarrow=False)
+    estados.append((ejes, notas, formas))
 
 n_tr = len(fig.data)
-botones = [dict(label=par["nombre"], method="update",
-                args=[{"visible": [t // 2 == k for t in range(n_tr)]},
-                      {**estados[k][0], "annotations": estados[k][1], "shapes": estados[k][2]}])
-           for k, par in enumerate(att["pares"])]
-fig.update_layout(updatemenus=[dict(type="buttons", direction="right", buttons=botones, x=0, y=1.2, xanchor="left", yanchor="bottom",
-                                    font=dict(size=18), bgcolor="white", bordercolor=ZAFIRO, borderwidth=2, active=0,
-                                    pad=dict(r=10))],
-                  annotations=estados[0][1], shapes=estados[0][2], showlegend=False, bargap=0.25,
-                  margin=dict(t=90, b=10, l=70, r=10), plot_bgcolor="rgba(0,0,0,0)")
-fig.update_layout(**{k.replace(".", "_"): v for k, v in estados[0][0].items()})
-fig.update_xaxes(tickmode="array", tickfont=dict(size=20), showgrid=False)
-fig.update_yaxes(range=[0, 1.15], tickvals=[0, 0.5, 1], tickformat=".0%", tickfont=dict(size=16), title=None)
-mostrar(fig, 1450, 590)
+botones = [dict(label=etiquetas_botones[e], method="update",
+                args=[{"visible": [t == e for t in range(n_tr)]}, {**estados[e][0], "annotations": estados[e][1], "shapes": estados[e][2]}])
+           for e in range(n_tr)]
+fig.update_layout(updatemenus=[dict(type="buttons", direction="right", buttons=botones, x=0, y=1.0, xanchor="left", yanchor="bottom",
+                                    pad=dict(b=88), font=dict(size=17), bgcolor="white", bordercolor=ZAFIRO, borderwidth=2, active=0)],
+                  annotations=estados[0][1], shapes=estados[0][2], showlegend=False, plot_bgcolor="rgba(0,0,0,0)",
+                  margin=dict(t=140, b=10, l=110, r=10))
+fig.update_layout(**{k.replace(".", "_"): val for k, val in estados[0][0].items()})
+fig.update_xaxes(tickmode="array", side="top", tickangle=-55, tickfont=dict(size=16), showgrid=False, domain=[0, 0.45], zeroline=False)
+fig.update_yaxes(tickmode="array", tickfont=dict(size=16), showgrid=False, zeroline=False, autorange=False)
+mostrar(fig, 1450, 745)
 ```
-
-::: {.pequeno}
-**BETO** es un transformer entrenado con textos en español (U. de Chile, 2020). Estos son pesos **reales** de **una** de sus 144 cabezas de atención (12 capas × 12 cabezas): la **capa 6, cabeza 12**, la que mejor conecta cada palabra con el sustantivo al que se refiere. En cada par de frases cambia **una sola palabra**, y su **género** decide a quién mira. ¡Nadie programó esta regla: el modelo la aprendió solo, leyendo! (Las barras de cada fila suman 100 %; [CLS] y [SEP] son marcas que BETO agrega al inicio y al final.)
-:::
 
 ::: {.credito}
 Cañete, J. *et al.* (2020). Spanish Pre-Trained BERT Model and Evaluation Data. *PML4DC @ ICLR 2020*. · Cabeza elegida automáticamente con `scripts/precalcular_atencion_beto.py`.
