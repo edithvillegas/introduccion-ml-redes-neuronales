@@ -8,7 +8,7 @@ Genera archivos JSON en diapositivas/datos/:
   - mlm_beto.json              predicciones de [MASK] con BETO (BERT en español)
   - siguiente_token.json       probabilidades del siguiente token (Qwen2.5-0.5B)
   - tokenizacion.json          cómo distintos tokenizadores parten una frase
-  - atencion_beto.json         pesos de atención de BETO para una frase
+  (atencion_beto.json se genera aparte con scripts/precalcular_atencion_beto.py)
 
 Uso (necesita torch, transformers, gensim, scikit-learn):
     python scripts/precalcular_lenguaje.py
@@ -207,44 +207,6 @@ for frase in FRASES_MLM:
                     "probs": r(top.values.numpy(), 4)})
     print("  ", frase, mlm_res[-1]["tokens"][:5])
 guardar("mlm_beto.json", {"modelo": "dccuchile/bert-base-spanish-wwm-cased", "ejemplos": mlm_res})
-
-# ---------------------------------------------------------------------------
-# 5. Atención en BETO
-# ---------------------------------------------------------------------------
-enc = AutoModel.from_pretrained("dccuchile/bert-base-spanish-wwm-cased", attn_implementation="eager").eval()
-frase_att = "El gato no cruzó la calle porque estaba muy cansado."
-ids = tok_beto(frase_att, return_tensors="pt")
-with torch.no_grad():
-    att = enc(**ids, output_attentions=True).attentions  # capas × (1, cabezas, n, n)
-att = torch.stack([a[0] for a in att]).numpy()  # capas × cabezas × n × n
-tokens = tok_beto.convert_ids_to_tokens(ids["input_ids"][0])
-i_cans = tokens.index("cansado")
-i_gato = tokens.index("gato")
-i_calle = tokens.index("calle")
-# Cabeza donde "cansado" mira más a "gato" que a "calle"
-puntaje = att[:, :, i_cans, i_gato] - att[:, :, i_cans, i_calle]
-capa_c, cabeza_c = np.unravel_index(np.argmax(puntaje), puntaje.shape)
-# Cabeza que mira al token anterior
-n = len(tokens)
-prev = np.array([[np.mean([att[l, h, i, i - 1] for i in range(1, n)]) for h in range(att.shape[1])]
-                 for l in range(att.shape[0])])
-capa_p, cabeza_p = np.unravel_index(np.argmax(prev), prev.shape)
-# Cabeza que mira al token siguiente
-sig = np.array([[np.mean([att[l, h, i, i + 1] for i in range(0, n - 1)]) for h in range(att.shape[1])]
-                for l in range(att.shape[0])])
-capa_s, cabeza_s = np.unravel_index(np.argmax(sig), sig.shape)
-seleccion = [
-    {"nombre": f"Capa {capa_c + 1}, cabeza {cabeza_c + 1}: «cansado» → «gato»",
-     "pesos": r(att[capa_c, cabeza_c], 3)},
-    {"nombre": f"Capa {capa_p + 1}, cabeza {cabeza_p + 1}: mira la palabra anterior",
-     "pesos": r(att[capa_p, cabeza_p], 3)},
-    {"nombre": f"Capa {capa_s + 1}, cabeza {cabeza_s + 1}: mira la palabra siguiente",
-     "pesos": r(att[capa_s, cabeza_s], 3)},
-    {"nombre": "Promedio de todas las capas y cabezas", "pesos": r(att.mean(axis=(0, 1)), 3)},
-]
-print("  cabeza 'cansado→gato':", capa_c + 1, cabeza_c + 1, att[capa_c, cabeza_c, i_cans, i_gato])
-guardar("atencion_beto.json", {"modelo": "dccuchile/bert-base-spanish-wwm-cased",
-                                "frase": frase_att, "tokens": tokens, "cabezas": seleccion})
 
 # ---------------------------------------------------------------------------
 # 6. Vectores de palabras (GloVe) — rey/reina, hombre/mujer, países/capitales…

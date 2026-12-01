@@ -75,7 +75,7 @@ Una red neuronal con scikit-learn (dígitos escritos a mano y cáncer de mama) �
 
 ::: {.tarjeta-sesion}
 ## 7. Transformers y modelos de lenguaje
-Modelos de lenguaje · tokens y diccionario · vectores de palabras · palabra enmascarada y siguiente palabra · atención y la arquitectura transformer (interactiva) · ADN y proteínas · interpretabilidad interactiva: conceptos y control · RNN, Mamba y modelos notables.
+Modelos de lenguaje · tokens y diccionario · vectores de palabras · predicción del siguiente token · el mecanismo de atención (animado) y la arquitectura transformer (interactiva) · ADN y proteínas · interpretabilidad interactiva: conceptos y control · RNN, Mamba y modelos notables.
 
 [Diapositivas](diapositivas/07_transformers_lenguaje.html){.btn .btn-primary .btn-sm}
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/edithvillegas/introduccion-ml-redes-neuronales/blob/main/notebooks/07_transformers_lenguaje.ipynb)

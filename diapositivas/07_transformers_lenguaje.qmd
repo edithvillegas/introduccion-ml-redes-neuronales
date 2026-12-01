@@ -2,12 +2,12 @@
 title: "Transformers y modelos de lenguaje"
 subtitle: "Cómo funcionan ChatGPT, Claude y Gemini por dentro"
 author: "Edith Natalia Villegas García · ICTP"
-description: "Modelos de lenguaje, tokens y diccionario, vectores de palabras, modelado enmascarado y del siguiente token, atención y la arquitectura transformer (interactiva), ADN y proteínas, interpretabilidad interactiva (conceptos y control), RNN y Mamba, y modelos notables."
+description: "Modelos de lenguaje, tokens y diccionario, vectores de palabras, predicción del siguiente token, atención y la arquitectura transformer (interactiva), ADN y proteínas, interpretabilidad interactiva (conceptos y control), RNN y Mamba, y modelos notables."
 ---
 
 ```{python}
 from graficas import *
-from diagramas_lenguaje import (html_absorbe, svg_mezcla_atencion, svg_arquitectura, html_transformer_interactivo,
+from diagramas_lenguaje import (html_absorbe, html_mecanismo_atencion, html_transformer_interactivo,
                                 html_neuronas, html_dirigir, svg_adn, svg_proteina, svg_rnn, svg_mamba)
 rng = np.random.default_rng(3)
 ```
@@ -19,7 +19,7 @@ rng = np.random.default_rng(3)
 1. ¿Qué es un **modelo de lenguaje**?
 2. **Tokens**: cómo lee el texto una red neuronal
 3. **Palabras como vectores**
-4. Entrenar sin etiquetas: **palabra enmascarada** y **siguiente palabra**
+4. Entrenar sin etiquetas: predecir el **siguiente token**
 5. **Atención** y la arquitectura **transformer**
 6. ¿Qué pasa **dentro**? Interpretabilidad
 7. Otras arquitecturas y **modelos notables**
@@ -374,92 +374,70 @@ Engels, J., Michaud, E. J., Liao, I., Gurnee, W. & Tegmark, M. (2025). Not All L
 
 Aprendizaje autosupervisado
 
-## Tarea 1: adivinar la palabra tapada (BERT)
+## Predicción del siguiente token {.compacta}
 
 :::: {.columns}
-::: {.column width="40%"}
-**Modelado de lenguaje enmascarado** (*masked language modeling*):
-
-- Se tapa el ~15 % de los tokens con `[MASK]`
-- El modelo debe adivinarlos usando el contexto **de ambos lados**
-- Así se entrenaron **BERT** (Google, 2018) y **BETO** (U. de Chile, 2020), entre otros
-
-::: {.caja .pequeno}
-Útil para **entender** texto: clasificar, buscar, extraer información.
-:::
-:::
-::: {.column width="60%"}
-```{python}
-mlm = cargar("mlm_beto.json")
-fig = go.Figure()
-for i, e in enumerate(mlm["ejemplos"]):
-    fig.add_trace(go.Bar(x=e["probs"][::-1], y=e["tokens"][::-1], orientation="h", visible=(i == 0),
-                         marker=dict(color=ABETO), text=[f"{p:.0%}" for p in e["probs"][::-1]], textposition="outside",
-                         hovertemplate="%{y}: %{x:.1%}<extra></extra>"))
-botones = [dict(label=e["frase"].replace("[MASK]", "____"), method="update",
-                args=[{"visible": [j == i for j in range(len(mlm["ejemplos"]))]}]) for i, e in enumerate(mlm["ejemplos"])]
-fig.update_layout(updatemenus=[dict(buttons=botones, direction="down", x=0, y=1.15, xanchor="left", font=dict(size=17),
-                                    bgcolor="white")], xaxis=dict(title="probabilidad", tickformat=".0%", range=[0, 1.1]),
-                  margin=dict(t=100, l=140), showlegend=False)
-mostrar(fig, 880, 580)
-```
-::: {.credito}
-Cañete, J. *et al.* (2020). Spanish Pre-Trained BERT Model and Evaluation Data. *PML4DC @ ICLR 2020*. · Devlin, J. *et al.* (2019). BERT. *NAACL*.
-:::
-:::
-::::
-
-## Tarea 2: predecir el siguiente token (GPT) {.compacta}
-
-:::: {.columns}
-::: {.column width="40%"}
+::: {.column width="31%"}
 - El modelo solo ve el **pasado** (contexto a la izquierda)
 - Cada posición de cada texto es un ejemplo de entrenamiento: ¡billones de ejemplos "gratis"!
 - Así se entrenan **GPT**, **Claude**, **Gemini**, **Llama**, **Qwen**…
-
-**Temperatura** $T$ al muestrear:
-$$
-p_i = \frac{e^{z_i/T}}{\sum_j e^{z_j/T}}
-$$
-$T\to0$: siempre el más probable · $T$ grande: más aleatorio
+- Para generar texto se **elige al azar** un token según estas probabilidades, se agrega a la frase y se repite
 :::
-::: {.column width="60%"}
+::: {.column width="69%"}
 ```{python}
 sig = cargar("siguiente_token.json")
 temps = [0.2, 0.5, 1.0, 1.5, 3.0]
-fig = make_subplots(rows=1, cols=1)
-n_ej = len(sig["ejemplos"])
+n_ej, n_T = len(sig["ejemplos"]), len(temps)
+fig = go.Figure()
 for e in sig["ejemplos"]:
     logits = np.array(e["logits"])
     for T in temps:
         p = np.exp((logits - logits.max()) / T)
         p /= p.sum()
-        fig.add_trace(go.Bar(x=[t.replace(" ", "␣") for t in e["tokens"]], y=p, marker=dict(color=ABETO),
-                             visible=False, hovertemplate="«%{x}»: %{y:.1%}<extra></extra>"))
-# Un deslizador por combinación (frase, temperatura): se elige la frase con los botones
+        fig.add_trace(go.Bar(x=[t.replace(" ", "␣") for t in e["tokens"]], y=p, marker=dict(color=ABETO), visible=False,
+                             text=[f"{v:.0%}" if v >= 0.005 else "" for v in p], textposition="outside",
+                             textfont=dict(size=15, color=PAVO_REAL), cliponaxis=False,
+                             hovertemplate="«%{x}»: %{y:.1%}<extra></extra>"))
+
+def control_temperatura(pasos):
+    """Deslizador de la temperatura, bien separado de las etiquetas del eje x y con su valor en grande."""
+    return [dict(active=2, steps=pasos, x=0.1, len=0.8, y=0.02, yanchor="bottom", pad=dict(t=0, b=0),
+                 currentvalue=dict(prefix="Temperatura  T = ", visible=True, xanchor="center", offset=14,
+                                   font=dict(size=24, color=CORAL_OSCURO)),
+                 font=dict(size=18, color=PAVO_REAL), bgcolor=ARTICO, activebgcolor=CORAL, bordercolor=ZAFIRO,
+                 borderwidth=2, tickcolor=GRIS, ticklen=8)]
+
+# Un deslizador por frase (cada paso muestra la barra de esa frase con esa temperatura); la frase se elige en el menú
 pasos_por_frase = []
 for i, e in enumerate(sig["ejemplos"]):
     pasos = []
     for j, T in enumerate(temps):
-        vis = [False] * (n_ej * len(temps))
-        vis[i * len(temps) + j] = True
-        pasos.append(dict(method="update", label=str(T), args=[{"visible": vis}, {"title.text": f"«{e['frase']} ___»"}]))
+        vis = [k == i * n_T + j for k in range(n_ej * n_T)]
+        pasos.append(dict(method="update", label=f"{T:g}", args=[{"visible": vis}, {"title.text": f"«{e['frase']} ___»"}]))
     pasos_por_frase.append(pasos)
 i0, j0 = 1, 2
-fig.data[i0 * len(temps) + j0].visible = True
-botones = [dict(label=e["frase"][:28] + ("…" if len(e["frase"]) > 28 else ""), method="update",
-                args=[{"visible": [k == i * len(temps) + 2 for k in range(n_ej * len(temps))]},
-                      {"title.text": f"«{e['frase']} ___»", "sliders": deslizador(pasos_por_frase[i], prefijo="temperatura: ", activo=2)}])
+fig.data[i0 * n_T + j0].visible = True
+botones = [dict(label=e["frase"], method="update",
+                args=[{"visible": [k == i * n_T + j0 for k in range(n_ej * n_T)]},
+                      {"title.text": f"«{e['frase']} ___»", "sliders": control_temperatura(pasos_por_frase[i])}])
            for i, e in enumerate(sig["ejemplos"])]
-fig.update_layout(updatemenus=[dict(buttons=botones, direction="down", x=1, y=1.2, xanchor="right", font=dict(size=16), bgcolor="white",
-                                    active=i0)],
-                  sliders=deslizador(pasos_por_frase[i0], prefijo="temperatura: ", activo=2),
-                  title=dict(text=f"«{sig['ejemplos'][i0]['frase']} ___»", y=0.86), yaxis=dict(title="probabilidad", tickformat=".0%"),
-                  xaxis=dict(tickangle=-40), showlegend=False, margin=dict(t=130, b=110))
-mostrar(fig, 900, 660)
+fig.update_layout(updatemenus=[dict(buttons=botones, direction="down", x=1, y=1.0, yanchor="top", xanchor="right",
+                                    pad=dict(t=6), font=dict(size=16), bgcolor="white", bordercolor=ZAFIRO, active=i0)],
+                  sliders=control_temperatura(pasos_por_frase[i0]),
+                  title=dict(text=f"«{sig['ejemplos'][i0]['frase']} ___»", x=0.02, xanchor="left", y=0.995, yanchor="top",
+                             font=dict(size=26)),
+                  yaxis=dict(title="probabilidad", tickformat=".0%", range=[0, 1.0], dtick=0.25, domain=[0.36, 0.9]),
+                  xaxis=dict(tickangle=-40, tickfont=dict(size=17)), showlegend=False, margin=dict(t=10, b=10, l=80, r=20))
+fig.add_annotation(x=1, y=1.0, xref="paper", yref="paper", xanchor="right", yanchor="top", xshift=-330, yshift=-4,
+                   text="frase:", showarrow=False, font=dict(size=17, color=GRIS))
+# Los extremos del deslizador, en la misma línea que «Temperatura T = …»
+for x, texto_T, ancla in [(0.1, "← más predecible", "left"), (0.9, "más aleatorio →", "right")]:
+    fig.add_annotation(x=x, y=0.166, xref="paper", yref="paper", xanchor=ancla, yanchor="middle", text=texto_T,
+                       showarrow=False, font=dict(size=17, color=GRIS))
+mostrar(fig, 1040, 690)
 ```
 ::: {.credito}
-Probabilidades reales de Qwen2.5-0.5B. ¡Ojo! Para «La capital de Honduras es la ciudad de» da 34 % a «␣San» y 32 % a «␣T» (de *T*egucigalpa): un modelo pequeño se equivoca, y los tokens son pedazos de palabras.
+Probabilidades reales de Qwen2.5-0.5B (entre sus 15 tokens más probables). ¡Ojo! Para «La capital de Honduras es la ciudad de» da 34 % a «␣San» y 32 % a «␣T» (de *T*egucigalpa): un modelo pequeño se equivoca, y los tokens son pedazos de palabras.
 :::
 :::
 ::::
@@ -468,10 +446,10 @@ Probabilidades reales de Qwen2.5-0.5B. ¡Ojo! Para «La capital de Honduras es l
 
 "Attention is all you need" (Vaswani *et al.*, 2017)
 
-## La arquitectura transformer
+## La arquitectura transformer {.compacta}
 
 ```{python}
-display(HTML(svg_arquitectura(False, 520, 724)))
+display(HTML(html_transformer_interactivo("transformer-interactivo-1")))
 ```
 
 ## El problema: el significado depende del contexto
@@ -487,6 +465,88 @@ display(HTML(svg_arquitectura(False, 520, 724)))
 ::: {.fragment .caja}
 Al principio, "banco" tiene **el mismo vector** (*embedding*) en las dos frases. Necesitamos que cada palabra pueda **mirar** a las demás e **incorporar información de su contexto**. Eso hace la **atención**.
 :::
+
+## El mecanismo de atención {.compacta}
+
+```{python}
+display(HTML(html_mecanismo_atencion()))
+```
+
+## El significado de "banco" se mueve {.compacta}
+
+:::: {.columns}
+::: {.column width="63%"}
+```{python}
+vec = {"parque": (-3.2, 2.0), "árbol": (-3.9, 0.9), "silla": (-2.4, 3.1), "jardín": (-4.1, 2.9),
+       "dinero": (3.2, 2.0), "cheque": (3.9, 0.9), "préstamo": (2.4, 3.1), "cuenta": (4.1, 2.9),
+       "el": (-0.5, -2.4), "del": (0.5, -2.6), "banco": (0.0, 1.0)}
+vec = {p: np.array(v) for p, v in vec.items()}
+fig = go.Figure()
+fig.add_shape(type="circle", x0=-5.1, x1=-1.6, y0=-0.1, y1=4.1, fillcolor=mezclar(SALVIA, 0.6), line=dict(width=0), layer="below")
+fig.add_shape(type="circle", x0=1.6, x1=5.1, y0=-0.1, y1=4.1, fillcolor=mezclar(CORAL, 0.72), line=dict(width=0), layer="below")
+fig.add_annotation(x=-3.35, y=4.45, text="<b>asientos y parques</b>", showarrow=False, font=dict(size=19, color=oscurecer(PISTACHO)))
+fig.add_annotation(x=3.35, y=4.45, text="<b>dinero y finanzas</b>", showarrow=False, font=dict(size=19, color=CORAL_OSCURO))
+for palabras, color in [(["parque", "árbol", "silla", "jardín"], PISTACHO),
+                        (["dinero", "cheque", "préstamo", "cuenta"], CORAL), (["el", "del"], GRIS)]:
+    fig.add_trace(go.Scatter(x=[vec[p][0] for p in palabras], y=[vec[p][1] for p in palabras], mode="markers+text",
+                             text=palabras, textposition="bottom center", marker=dict(size=13, color=color),
+                             textfont=dict(size=19, color=oscurecer(color, 0.4)), hoverinfo="skip", showlegend=False))
+fig.add_trace(go.Scatter(x=[0], y=[1], mode="markers", marker=dict(size=24, color="rgba(0,0,0,0)", line=dict(color=ZAFIRO, width=3)),
+                         hovertemplate="«banco» sin contexto<extra></extra>", showlegend=False))
+
+def estado(contexto):
+    """Posición de «banco» después de la atención y segmentos hacia las palabras que mira.
+    Pesos del mapa de atención: 0.6 «banco» + 0.4 contexto («el» y «del» tienen peso 0, así que no se dibujan)."""
+    b0 = vec["banco"]
+    if contexto is None:
+        fuentes, nuevo = [b0] * 2, b0
+    else:
+        fuentes = [b0, vec[contexto]]
+        nuevo = 0.6 * fuentes[0] + 0.4 * fuentes[1]
+    trazas = []
+    for f, ancho, color in zip(fuentes, [3, 5], [ZAFIRO, ABETO]):
+        trazas.append(go.Scatter(x=[nuevo[0], f[0]], y=[nuevo[1], f[1]], mode="lines",
+                                 line=dict(width=ancho, color=color), hoverinfo="skip", showlegend=False))
+    trazas.append(go.Scatter(x=[nuevo[0]], y=[nuevo[1]], mode="markers+text", text=["<b>banco</b>"], textposition="top center",
+                             marker=dict(size=26, color=ZAFIRO, line=dict(color=PAVO_REAL, width=2)),
+                             textfont=dict(size=24, color=PAVO_REAL), showlegend=False,
+                             hovertemplate="«banco» con contexto: (%{x:.2f}, %{y:.2f})<extra></extra>"))
+    return trazas
+
+n_fijas = len(fig.data)
+for t in estado(None):
+    fig.add_trace(t)
+pasos, cuadros = [], []
+for nombre, contexto in [("sin contexto", None), ("«el banco del parque»", "parque"), ("«el dinero del banco»", "dinero")]:
+    cuadros.append(go.Frame(name=nombre, data=estado(contexto), traces=list(range(n_fijas, n_fijas + 3))))
+    pasos.append(dict(method="animate", label=nombre,
+                      args=[[nombre], dict(mode="immediate", frame=dict(duration=700, redraw=False),
+                                           transition=dict(duration=700, easing="cubic-in-out"))]))
+fig.frames = cuadros
+fig.update_layout(xaxis=dict(visible=False, range=[-5.3, 5.3]), yaxis=dict(visible=False, range=[-3.3, 4.8]),
+                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=10, r=10, t=10, b=10),
+                  sliders=deslizador(pasos, prefijo="Contexto: ", y=0.0, x=0.08, largo=0.84))
+mostrar(fig, 920, 680)
+```
+:::
+::: {.column width="37%"}
+- Cada palabra es un **vector**; aquí, en 2D para poder dibujarlo
+- Sin contexto, "banco" queda **entre** los dos significados
+
+::: {.fragment}
+- La atención lo reemplaza por un **promedio ponderado** con los pesos del mapa: banco′ = 0.6 · banco + 0.4 · parque (o dinero)
+- Así "banco" se **desplaza** hacia el significado que indica su contexto
+:::
+
+::: {.fragment .definicion .pequeno}
+Un transformer real hace esto con cientos de dimensiones (768 en BETO, que veremos enseguida), en paralelo para todas las palabras, con muchas cabezas y en cada capa.
+:::
+
+::: {.pequeno .gris}
+Muevan el deslizador. (Simplificación: aquí se mezclan los propios *embeddings*, como si v = x.)
+:::
+:::
+::::
 
 ## Atención: cada palabra mira a su contexto
 
@@ -576,52 +636,6 @@ Al principio, "banco" tiene **el mismo vector** (*embedding*) en las dos frases.
 Con la atención, cada palabra **incorpora información de las demás**: junto a "parque", "banco" se vuelve un asiento; junto a "dinero", un lugar donde se guarda dinero.
 :::
 
-## El mapa de atención: ¿cuánto mira cada palabra a las demás? {.compacta}
-
-```{python}
-s1, s2 = ["el", "banco", "del", "parque"], ["el", "dinero", "del", "banco"]
-# Pesos ilustrativos (cada fila suma 1, como después de un softmax)
-A1 = np.array([[0.85, 0.05, 0.05, 0.05],
-               [0.05, 0.50, 0.05, 0.40],
-               [0.05, 0.05, 0.85, 0.05],
-               [0.05, 0.30, 0.05, 0.60]])
-A2 = np.array([[0.85, 0.05, 0.05, 0.05],
-               [0.05, 0.60, 0.05, 0.30],
-               [0.05, 0.05, 0.85, 0.05],
-               [0.05, 0.40, 0.05, 0.50]])
-fig = make_subplots(rows=1, cols=2, horizontal_spacing=0.16)
-for col, (toks, A, fila, frase) in enumerate([(s1, A1, 1, "«el banco del parque»"), (s2, A2, 3, "«el dinero del banco»")], start=1):
-    fig.add_trace(go.Heatmap(z=A, x=toks, y=toks, colorscale=SECUENCIAL, zmin=0, zmax=0.9, showscale=False,
-                             xgap=4, ygap=4, texttemplate="%{z:.2f}", textfont=dict(size=22),
-                             hovertemplate="«%{y}» mira a «%{x}»: %{z:.2f}<extra></extra>"), row=1, col=col)
-    fig.add_shape(type="rect", x0=-0.52, x1=3.52, y0=fila - 0.52, y1=fila + 0.52, line=dict(color=CORAL_OSCURO, width=5),
-                  row=1, col=col)
-    dominio = fig.layout[f"xaxis{'' if col == 1 else col}"].domain
-    fig.add_annotation(x=(dominio[0] + dominio[1]) / 2, y=-0.04, xref="paper", yref="paper", xanchor="center", yanchor="top", showarrow=False,
-                       text=f"<b>{frase}</b>", font=dict(size=22, color=ABETO))
-fig.update_xaxes(side="top", tickfont=dict(size=22), showgrid=False, title=dict(text="mira a…", font=dict(size=18, color=GRIS)))
-fig.update_yaxes(autorange="reversed", tickfont=dict(size=22), showgrid=False)
-fig.update_yaxes(title=dict(text="palabra que pregunta", font=dict(size=18, color=GRIS)), col=1)
-fig.update_layout(plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=110, r=20, t=80, b=60))
-mostrar(fig, 1300, 430)
-```
-
-:::: {.columns}
-::: {.column width="42%"}
-- Cada **fila**: una palabra que "pregunta"; cada **columna**: a quién mira
-- Cada fila **suma 1**: la palabra reparte su atención
-- "el" y "del" casi solo se miran a sí mismas
-:::
-::: {.column width="58%"}
-::: {.fragment .caja}
-La nueva versión de cada palabra es una **mezcla** ponderada por su fila:
-
-- *banco* junto a *parque* → 0.05 el + 0.50 banco + 0.05 del + **0.40 parque**
-- *banco* junto a *dinero* → 0.05 el + **0.40 dinero** + 0.05 del + 0.50 banco
-:::
-:::
-::::
-
 ## Cada palabra absorbe información de su contexto
 
 ```{python}
@@ -632,148 +646,94 @@ display(HTML(html_absorbe()))
 Ahora "banco" **ya no es ambiguo**: lleva algo de "parque" o algo de "dinero". Un transformer repite esto en cada una de sus capas.
 :::
 
-## El significado de "banco" se mueve {.compacta}
-
-:::: {.columns}
-::: {.column width="63%"}
-```{python}
-vec = {"parque": (-3.2, 2.0), "árbol": (-3.9, 0.9), "silla": (-2.4, 3.1), "jardín": (-4.1, 2.9),
-       "dinero": (3.2, 2.0), "cheque": (3.9, 0.9), "préstamo": (2.4, 3.1), "cuenta": (4.1, 2.9),
-       "el": (-0.5, -2.4), "del": (0.5, -2.6), "banco": (0.0, 1.0)}
-vec = {p: np.array(v) for p, v in vec.items()}
-fig = go.Figure()
-fig.add_shape(type="circle", x0=-5.1, x1=-1.6, y0=-0.1, y1=4.1, fillcolor=mezclar(SALVIA, 0.6), line=dict(width=0), layer="below")
-fig.add_shape(type="circle", x0=1.6, x1=5.1, y0=-0.1, y1=4.1, fillcolor=mezclar(CORAL, 0.72), line=dict(width=0), layer="below")
-fig.add_annotation(x=-3.35, y=4.45, text="<b>asientos y parques</b>", showarrow=False, font=dict(size=19, color=oscurecer(PISTACHO)))
-fig.add_annotation(x=3.35, y=4.45, text="<b>dinero y finanzas</b>", showarrow=False, font=dict(size=19, color=CORAL_OSCURO))
-for palabras, color in [(["parque", "árbol", "silla", "jardín"], PISTACHO),
-                        (["dinero", "cheque", "préstamo", "cuenta"], CORAL), (["el", "del"], GRIS)]:
-    fig.add_trace(go.Scatter(x=[vec[p][0] for p in palabras], y=[vec[p][1] for p in palabras], mode="markers+text",
-                             text=palabras, textposition="bottom center", marker=dict(size=13, color=color),
-                             textfont=dict(size=19, color=oscurecer(color, 0.4)), hoverinfo="skip", showlegend=False))
-fig.add_trace(go.Scatter(x=[0], y=[1], mode="markers", marker=dict(size=24, color="rgba(0,0,0,0)", line=dict(color=ZAFIRO, width=3)),
-                         hovertemplate="«banco» sin contexto<extra></extra>", showlegend=False))
-
-def estado(contexto):
-    """Posición de «banco» después de la atención y segmentos hacia las palabras que mira."""
-    b0 = vec["banco"]
-    if contexto is None:
-        fuentes, nuevo = [b0] * 4, b0
-    else:
-        fuentes = [vec["el"], b0, vec["del"], vec[contexto]]
-        nuevo = 0.05 * fuentes[0] + 0.50 * fuentes[1] + 0.05 * fuentes[2] + 0.40 * fuentes[3]
-    trazas = []
-    for f, ancho, color, guion in zip(fuentes, [1.5, 3, 1.5, 5], [GRIS, ZAFIRO, GRIS, ABETO], ["dot", "solid", "dot", "solid"]):
-        trazas.append(go.Scatter(x=[nuevo[0], f[0]], y=[nuevo[1], f[1]], mode="lines",
-                                 line=dict(width=ancho, color=color, dash=guion), hoverinfo="skip", showlegend=False))
-    trazas.append(go.Scatter(x=[nuevo[0]], y=[nuevo[1]], mode="markers+text", text=["<b>banco</b>"], textposition="top center",
-                             marker=dict(size=26, color=ZAFIRO, line=dict(color=PAVO_REAL, width=2)),
-                             textfont=dict(size=24, color=PAVO_REAL), showlegend=False,
-                             hovertemplate="«banco» con contexto: (%{x:.2f}, %{y:.2f})<extra></extra>"))
-    return trazas
-
-n_fijas = len(fig.data)
-for t in estado(None):
-    fig.add_trace(t)
-pasos, cuadros = [], []
-for nombre, contexto in [("sin contexto", None), ("«el banco del parque»", "parque"), ("«el dinero del banco»", "dinero")]:
-    cuadros.append(go.Frame(name=nombre, data=estado(contexto), traces=list(range(n_fijas, n_fijas + 5))))
-    pasos.append(dict(method="animate", label=nombre,
-                      args=[[nombre], dict(mode="immediate", frame=dict(duration=700, redraw=False),
-                                           transition=dict(duration=700, easing="cubic-in-out"))]))
-fig.frames = cuadros
-fig.update_layout(xaxis=dict(visible=False, range=[-5.3, 5.3]), yaxis=dict(visible=False, range=[-3.3, 4.8]),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=10, r=10, t=10, b=10),
-                  sliders=deslizador(pasos, prefijo="Contexto: ", y=0.0, x=0.08, largo=0.84))
-mostrar(fig, 920, 680)
-```
-:::
-::: {.column width="37%"}
-- Cada palabra es un **vector**; aquí, en 2D para poder dibujarlo
-- Sin contexto, "banco" queda **entre** los dos significados
-
-::: {.fragment}
-- La atención lo reemplaza por un **promedio ponderado** de los vectores de su frase, con los pesos del mapa
-- Así "banco" se **desplaza** hacia el significado que indica su contexto
-:::
-
-::: {.fragment .definicion .pequeno}
-Un transformer real hace esto con cientos de dimensiones (768 en BETO), en paralelo para todas las palabras, con muchas cabezas y en cada capa.
-:::
-
-::: {.pequeno .gris}
-Muevan el deslizador. (Simplificación: aquí la mezcla usa los propios *embeddings*.)
-:::
-:::
-::::
-
-## ¿Cómo se calculan los pesos? Consultas, claves y valores {.compacta}
-
-$$
-\text{Atención}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V
-$$
-
-```{python}
-display(HTML(svg_mezcla_atencion()))
-```
-
-## Atención real en BETO
+## Atención real en BETO {.compacta}
 
 ```{python}
 att = cargar("atencion_beto.json")
-toks = att["tokens"]
-fig = go.Figure()
-for i, c in enumerate(att["cabezas"]):
-    fig.add_trace(go.Heatmap(z=c["pesos"], x=toks, y=toks, colorscale=SECUENCIAL, zmin=0, zmax=max(0.5, np.max(c["pesos"]) * 0.8),
-                             visible=(i == 0), colorbar=dict(title="peso"), xgap=1, ygap=1,
-                             hovertemplate="«%{y}» mira a «%{x}»: %{z:.2f}<extra></extra>"))
-botones = [dict(label=c["nombre"], method="update", args=[{"visible": [j == i for j in range(len(att["cabezas"]))]}])
-           for i, c in enumerate(att["cabezas"])]
-fig.update_layout(updatemenus=[dict(buttons=botones, direction="down", x=0, y=1.13, xanchor="left", font=dict(size=17), bgcolor="white")],
-                  xaxis=dict(title="…a qué token mira", tickangle=-45, side="bottom"), yaxis=dict(title="token que pregunta", autorange="reversed"),
-                  margin=dict(t=90, l=120, b=130))
-mostrar(fig, 1100, 700)
+COLOR_A, COLOR_B = ZAFIRO, CORAL          # los dos sustantivos candidatos de cada par (siempre del mismo color)
+TEXTO_A, TEXTO_B = oscurecer(ZAFIRO, 0.45), CORAL_OSCURO
+
+def legible(t):
+    return {"[CLS]": "[CLS]", "[SEP]": "[SEP]"}.get(t, t)
+
+fig = make_subplots(rows=2, cols=1, vertical_spacing=0.3)
+estados = []                              # por par: ticks, anotaciones y resaltados de las dos filas
+for k, par in enumerate(att["pares"]):
+    v1 = par["variantes"][0]
+    i_a, i_b = v1["referente"], v1["alternativa"]   # sustantivo A (referente de la 1.ª frase) y B
+    ticks, notas, formas = {}, [], []
+    for fila, v in enumerate(par["variantes"], start=1):
+        n, iq = len(v["tokens"]), v["pregunta"]
+        colores = [COLOR_A if t == i_a else COLOR_B if t == i_b else ARTICO for t in range(n)]
+        fig.add_trace(go.Bar(x=list(range(n)), y=v["pesos"], marker=dict(color=colores), visible=(k == 0),
+                             text=[f"{w:.0%}" if w >= 0.05 else "" for w in v["pesos"]], textposition="outside",
+                             textfont=dict(size=18, color=PAVO_REAL), cliponaxis=False,
+                             customdata=[legible(t) for t in v["tokens"]],
+                             hovertemplate=f"«{v['tokens'][iq]}» mira a «%{{customdata}}»: %{{y:.1%}}<extra></extra>"),
+                      row=fila, col=1)
+        etiquetas = []
+        for t, tok in enumerate(v["tokens"]):
+            if t == iq:
+                etiquetas.append(f"<b>{tok}</b>")
+            elif t in (i_a, i_b):
+                etiquetas.append(f"<b><span style='color:{TEXTO_A if t == i_a else TEXTO_B}'>{tok}</span></b>")
+            elif tok in ("[CLS]", "[SEP]"):
+                etiquetas.append(f"<span style='color:{GRIS}'>{tok}</span>")
+            else:
+                etiquetas.append(tok)
+        eje = "xaxis" if fila == 1 else "xaxis2"
+        ticks[f"{eje}.tickvals"] = list(range(n))
+        ticks[f"{eje}.ticktext"] = etiquetas
+        ticks[f"{eje}.range"] = [-0.6, n - 0.4]
+        # Recuadro debajo de la palabra que «pregunta»
+        dom = "y domain" if fila == 1 else "y2 domain"
+        formas.append(dict(type="rect", xref="x" if fila == 1 else "x2", yref=dom, x0=iq - 0.5, x1=iq + 0.5, y0=-0.2, y1=-0.02,
+                           fillcolor=ENCAJE, line=dict(color=PAVO_REAL, width=2), layer="below"))
+        # Título de cada fila: la frase (con la palabra que cambia en negritas) y el resultado
+        palabras = v["frase"].split(" ")
+        cambia = v["tokens"][iq]
+        pos = [m for m, w in enumerate(palabras) if w.strip(".,") == cambia]
+        m = pos[-1] if cambia == "la" and len(pos) > 1 else pos[0]
+        palabras[m] = palabras[m].replace(cambia, f"<b>{cambia}</b>")
+        y_titulo = 1.0 if fila == 1 else 0.35
+        ref = v["referente"]
+        color_ref = TEXTO_A if ref == i_a else TEXTO_B
+        notas.append(dict(x=0, y=y_titulo, xref="paper", yref="paper", xanchor="left", yanchor="bottom", showarrow=False,
+                          text="«" + " ".join(palabras) + "»", font=dict(size=22, color=PAVO_REAL)))
+        notas.append(dict(x=1, y=y_titulo, xref="paper", yref="paper", xanchor="right", yanchor="bottom", showarrow=False,
+                          text=f"«<b>{cambia}</b>» → «<b><span style='color:{color_ref}'>{v['tokens'][ref]}</span></b>»: "
+                               f"<b>{v['pesos'][ref]:.0%}</b>", font=dict(size=22, color=PAVO_REAL)))
+    estados.append((ticks, notas, formas))
+
+n_tr = len(fig.data)
+botones = [dict(label=par["nombre"], method="update",
+                args=[{"visible": [t // 2 == k for t in range(n_tr)]},
+                      {**estados[k][0], "annotations": estados[k][1], "shapes": estados[k][2]}])
+           for k, par in enumerate(att["pares"])]
+fig.update_layout(updatemenus=[dict(type="buttons", direction="right", buttons=botones, x=0, y=1.2, xanchor="left", yanchor="bottom",
+                                    font=dict(size=18), bgcolor="white", bordercolor=ZAFIRO, borderwidth=2, active=0,
+                                    pad=dict(r=10))],
+                  annotations=estados[0][1], shapes=estados[0][2], showlegend=False, bargap=0.25,
+                  margin=dict(t=90, b=10, l=70, r=10), plot_bgcolor="rgba(0,0,0,0)")
+fig.update_layout(**{k.replace(".", "_"): v for k, v in estados[0][0].items()})
+fig.update_xaxes(tickmode="array", tickfont=dict(size=20), showgrid=False)
+fig.update_yaxes(range=[0, 1.15], tickvals=[0, 0.5, 1], tickformat=".0%", tickfont=dict(size=16), title=None)
+mostrar(fig, 1450, 590)
 ```
 
 ::: {.pequeno}
-Cada fila suma 1: cómo reparte su atención cada token. BETO tiene **12 cabezas** de atención en cada una de sus 12 capas, calculadas en paralelo (ideal para GPU); cada cabeza aprende a buscar algo distinto. Algunas aprenden patrones simples (mirar la palabra anterior), otras relaciones de significado: en una cabeza, "cansado" mira sobre todo a "gato". ¡Nadie programó esto!
+**BETO** es un transformer entrenado con textos en español (U. de Chile, 2020). Estos son pesos **reales** de **una** de sus 144 cabezas de atención (12 capas × 12 cabezas): la **capa 6, cabeza 12**, la que mejor conecta cada palabra con el sustantivo al que se refiere. En cada par de frases cambia **una sola palabra**, y su **género** decide a quién mira. ¡Nadie programó esta regla: el modelo la aprendió solo, leyendo! (Las barras de cada fila suman 100 %; [CLS] y [SEP] son marcas que BETO agrega al inicio y al final.)
+:::
+
+::: {.credito}
+Cañete, J. *et al.* (2020). Spanish Pre-Trained BERT Model and Evaluation Data. *PML4DC @ ICLR 2020*. · Cabeza elegida automáticamente con `scripts/precalcular_atencion_beto.py`.
 :::
 
 ## La arquitectura transformer, pieza por pieza {.compacta}
 
 ```{python}
-display(HTML(html_transformer_interactivo()))
+display(HTML(html_transformer_interactivo("transformer-interactivo-2")))
 ```
-
-## De modelo de lenguaje a asistente
-
-```{python}
-etapas = [("1. Preentrenamiento", "predecir el siguiente token en<br>billones de tokens de internet,<br>libros y código", ABETO),
-          ("2. Ajuste con instrucciones", "ejemplos de preguntas y buenas<br>respuestas escritas por personas", ZAFIRO),
-          ("3. Aprendizaje por refuerzo", "con preferencias humanas (RLHF)<br>o con principios escritos<br>(IA constitucional)", CORAL),
-          ("4. Herramientas y agentes", "buscar en la web, ejecutar<br>código, usar programas", PISTACHO)]
-fig = go.Figure()
-for i, (t, d, c) in enumerate(etapas):
-    x = i * 1.0
-    fig.add_shape(type="rect", x0=x, x1=x + 0.92, y0=0, y1=1, fillcolor=c, line=dict(width=0))
-    fig.add_annotation(x=x + 0.46, y=0.78, text=f"<b>{t}</b>", showarrow=False, font=dict(size=19, color=texto_sobre(c)))
-    fig.add_annotation(x=x + 0.46, y=0.38, text=d, showarrow=False, font=dict(size=16, color=texto_sobre(c)))
-fig.update_layout(xaxis=dict(visible=False, range=[-0.05, 4]), yaxis=dict(visible=False, range=[-0.05, 1.05]),
-                  plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=0, r=0, t=0, b=0))
-mostrar(fig, 1450, 300)
-```
-
-:::: {.columns .pequeno}
-::: {.column width="50%"}
-- Un modelo **solo preentrenado** continúa texto, pero no "conversa" ni sigue instrucciones
-- RLHF: Ouyang *et al.* (2022), *Training language models to follow instructions with human feedback*. IA constitucional: Bai *et al.* (2022), Anthropic
-:::
-::: {.column width="50%"}
-- Los transformers **no son solo para texto**: imágenes (Vision Transformer), audio (Whisper), proteínas (AlphaFold, ESM), física de partículas…
-
-[Más en la sesión de agentes de IA con **Daniela Pinto**]{.adelante}
-:::
-::::
 
 ## No solo texto: ADN y proteínas {.compacta}
 
