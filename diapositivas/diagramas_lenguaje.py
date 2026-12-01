@@ -82,6 +82,7 @@ def vector(x, y, color, valores, celda=30, opacidad=1.0, ancho=None):
 def vector_mezcla(x, y, colores, pesos, n=5, celda=30, ancho=44):
     """Columna cuyas celdas están hechas de franjas proporcionales a los pesos (la mezcla de la atención)."""
     partes = []
+    colores, pesos = zip(*[(c, w) for c, w in zip(colores, pesos) if w > 0])   # las palabras con peso 0 no aportan
     total = sum(pesos)
     for k in range(n):
         xx = x
@@ -116,73 +117,228 @@ def escala_secuencial(v):
 # ---------------------------------------------------------------- el ejemplo «el dinero del banco»
 FRASE = ["el", "dinero", "del", "banco"]
 COLOR_PALABRA = {"el": FUNC, "del": FUNC, "dinero": CORAL, "banco": ZAFIRO, "parque": SALVIA}
-# Pesos ilustrativos del mapa de atención (cada fila suma 1), los mismos de la diapositiva del mapa
-ATENCION = [[0.85, 0.05, 0.05, 0.05],
-            [0.05, 0.60, 0.05, 0.30],
-            [0.05, 0.05, 0.85, 0.05],
-            [0.05, 0.40, 0.05, 0.50]]
+# Pesos ilustrativos del mapa de atención (cada fila suma 1). Para simplificar, los pesos muy pequeños
+# (los que da el softmax a las palabras que casi no importan) se redondean a 0.
+ATENCION = [[1.0, 0.0, 0.0, 0.0],
+            [0.0, 0.7, 0.0, 0.3],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.4, 0.0, 0.6]]
 VALORES = {"el": [0.3, 0.2, 0.4, 0.2, 0.3], "dinero": [0.9, 0.4, 0.8, 0.2, 0.7],
            "del": [0.2, 0.4, 0.2, 0.3, 0.2], "banco": [0.5, 0.8, 0.3, 0.9, 0.4]}
 
 
-def svg_mezcla_atencion(con_mapa=True):
-    """Mapa de atención de «el dinero del banco» y la mezcla lineal que da el nuevo vector de «banco»."""
-    p = []
-    fila = 3
-    pesos = ATENCION[fila]
-    x_ec = 40
-    if con_mapa:
-        # --- mapa de atención dibujado como cuadrícula
-        x0, y0, c = 150, 150, 74
-        p.append(texto(x0 + 2 * c, 28, "mapa de atención", 24, ABETO, 700))
-        for j, w in enumerate(FRASE):
-            cx = x0 + j * c + c / 2
-            if w == "dinero":
-                p.append(icono("billete", cx - 26, 52, 52))
-            elif w == "banco":
-                p.append(texto(cx, 74, "?", 30, GRIS, 700))
-            p.append(texto(cx, y0 - 22, w, 21, PAVO_REAL, 600))
-        for i, w in enumerate(FRASE):
-            p.append(texto(x0 - 12, y0 + i * c + c / 2, w, 21, PAVO_REAL, 600, "end"))
-            for j in range(4):
-                v = ATENCION[i][j]
-                col = escala_secuencial(v / 0.9)
-                p.append(f'<rect x="{x0 + j * c + 2}" y="{y0 + i * c + 2}" width="{c - 4}" height="{c - 4}" rx="6" fill="{col}"/>')
-                p.append(texto(x0 + j * c + c / 2, y0 + i * c + c / 2, f"{v:.2f}", 20, "white" if v > 0.4 else PAVO_REAL, 600))
-        p.append(f'<rect x="{x0 - 4}" y="{y0 + fila * c - 2}" width="{4 * c + 8}" height="{c + 4}" rx="9" fill="none" '
-                 f'stroke="{CORAL_OSCURO}" stroke-width="5"/>')
-        p.append(texto(x0 + 2 * c, y0 + 4 * c + 32, "A = softmax(QKᵀ / √d)", 21, GRIS, familia=MONO))
-        p.append(flecha(x0 + 4 * c + 14, y0 + fila * c + c / 2, x0 + 4 * c + 84, y0 + fila * c + c / 2, CORAL_OSCURO, 4))
-        x_ec = x0 + 4 * c + 100
-    # --- la mezcla: banco′ = Σ peso × vector (a la altura de la fila «banco» del mapa)
-    yv = 150 + fila * 74 + 37 - 75 if con_mapa else 110
-    p.append(texto(x_ec + 10, yv + 75, "banco′ =", 30, PAVO_REAL, 700, "start"))
-    x = x_ec + 150
-    paso = 168
-    for j, (w, peso) in enumerate(zip(FRASE, pesos)):
-        cx = x + 80
-        p.append(texto(x + 52, yv + 75, f"{peso:.2f} ×", 26, CORAL_OSCURO if peso >= 0.4 else GRIS, 700, "end"))
-        p.append(vector(cx - 18, yv, COLOR_PALABRA[w] if w not in ("el", "del") else GRIS, VALORES[w],
-                        opacidad=0.35 + 0.65 * peso / 0.5))
+def color_vector(w):
+    """Color de los vectores de una palabra (gris para las palabras funcionales)."""
+    return GRIS if w in ("el", "del") else COLOR_PALABRA[w]
+
+
+def panel_atencion():
+    """Panel «atención» del transformer interactivo: banco′ = 0.4 × dinero + 0.6 × banco (los pesos 0 no aparecen)."""
+    pesos = ATENCION[3]
+    terminos = [(w, peso) for w, peso in zip(FRASE, pesos) if peso > 0]
+    p = [texto(40, 185, "banco′ =", 30, PAVO_REAL, 700, "start")]
+    x = 190
+    for k, (w, peso) in enumerate(terminos):
+        p.append(texto(x + 60, 185, f"{peso:.1f} ×", 28, CORAL_OSCURO, 700, "end"))
+        cx = x + 98
+        p.append(vector(cx - 18, 110, color_vector(w), VALORES[w]))
         if w == "dinero":
-            p.append(icono("billete", cx - 30, yv - 82, 60))
+            p.append(icono("billete", cx - 30, 28, 60))
         elif w == "banco":
-            p.append(icono_ambiguo(cx, yv - 76, 40))
-        p.append(texto(cx, yv + 175, w, 22, PAVO_REAL, 600))
-        if j < 3:
-            p.append(texto(x + paso - 54, yv + 75, "+", 32, GRIS, 700))   # entre el vector y el peso siguiente
-        x += paso
-    p.append(texto(x + 4, yv + 75, "=", 34, PAVO_REAL, 700))
+            p.append(icono_ambiguo(cx, 34, 40))
+        p.append(texto(cx, 285, w, 22, PAVO_REAL, 600))
+        if k < len(terminos) - 1:
+            p.append(texto(cx + 62, 185, "+", 32, GRIS, 700))
+        x += 200
+    p.append(texto(x + 4, 185, "=", 34, PAVO_REAL, 700))
     xr = x + 40
-    p.append(vector_mezcla(xr, yv, [GRIS, CORAL, GRIS, ZAFIRO], pesos))
-    p.append(icono("edificio", xr - 16, yv - 82, 76, CORAL_OSCURO))
-    p.append(texto(xr + 22, yv + 175, "banco′", 22, CORAL_OSCURO, 700))
-    p.append(texto(xr + 22, yv + 205, "institución financiera", 18, GRIS))
-    p.append(texto(x_ec + 10 + (xr + 44 - x_ec) / 2, yv + 255, "Y = A · V  (cada fila del mapa dice cuánto tomar de cada palabra)", 20,
-                   GRIS, familia=None))
-    if con_mapa:
-        return svg(1500, 620, "".join(p))
-    return svg(1060, 400, "".join(p), vista="0 30 1060 400")
+    p.append(vector_mezcla(xr, 110, [color_vector(w) for w in FRASE], pesos))
+    p.append(icono("edificio", xr - 16, 28, 76, CORAL_OSCURO))
+    p.append(texto(xr + 22, 285, "banco′", 22, CORAL_OSCURO, 700))
+    p.append(texto(xr + 22, 315, "institución financiera", 18, GRIS))
+    p.append(texto(380, 375, "Y = A · V: cada fila del mapa de atención dice cuánto tomar de cada palabra", 20, GRIS))
+    p.append(texto(380, 405, "(«el» y «del» tienen peso 0 para «banco»: no aportan nada)", 18, GRIS, estilo="italic"))
+    return svg(900, 430, "".join(p), vista="0 0 760 430")
+
+
+# ---------------------------------------------------------------- «El mecanismo de atención» (animado con fragmentos)
+MATE = "STIX Two Math, Cambria Math, Latin Modern Math, Times New Roman, serif"   # letra de las fórmulas
+D_K = 4                                                                        # tamaño de q y k (4 casillas)
+X_EMB = {"el": [0.3, 0.2, 0.4, 0.2], "dinero": [0.9, 0.4, 0.8, 0.2],
+         "del": [0.2, 0.4, 0.2, 0.3], "banco": [0.5, 0.8, 0.3, 0.9]}
+Q_VEC = {w: [x[1], x[3], x[0], x[2]] for w, x in X_EMB.items()}   # q = W_Q x, k = W_K x, v = W_V x (dibujos ilustrativos)
+K_VEC = {w: [x[2], x[0], x[3], x[1]] for w, x in X_EMB.items()}
+V_VEC = {w: [x[3], x[1], x[2], x[0]] for w, x in X_EMB.items()}
+# Puntajes QKᵀ ilustrativos, elegidos para que softmax(QKᵀ / √d_k), redondeado a un decimal, dé exactamente ATENCION
+PUNTAJES = [[10, 1, 1, 1],
+            [1, 8, 1, 6],
+            [1, 1, 10, 1],
+            [1, 7, 1, 8]]
+
+
+def _softmax(fila, escala):
+    import math
+    e = [math.exp(v / escala) for v in fila]
+    return [v / sum(e) for v in e]
+
+
+assert all([round(v, 1) for v in _softmax(f, D_K ** 0.5)] == a for f, a in zip(PUNTAJES, ATENCION)), \
+    "Los puntajes ilustrativos no reproducen el mapa de atención"
+
+
+def vector_h(x, y, color, valores, celda=20, alto=22):
+    """Un vector acostado (fila de casillas), para dibujar Q como filas."""
+    return "".join(f'<rect x="{x + k * celda:.1f}" y="{y:.1f}" width="{celda - 3}" height="{alto}" rx="4" fill="{color}" '
+                   f'fill-opacity="{0.18 + 0.82 * v:.2f}"/>' for k, v in enumerate(valores))
+
+
+def _frag(contenido, indice, clase="fragment", estilo=""):
+    st = f' style="{estilo}"' if estilo else ""
+    return f'<g class="{clase}" data-fragment-index="{indice}"{st}>{contenido}</g>'
+
+
+def _mate(x, y, partes, tam=40, ancla="middle", color=PAVO_REAL):
+    """Texto de fórmula: `partes` es una lista de (texto, cursiva, desplazamiento vertical, tamaño relativo)."""
+    tspans = []
+    dy_prev = 0
+    for t, cursiva, dy, rel in partes:
+        est = ' font-style="italic"' if cursiva else ""
+        tam_t = f' font-size="{tam * rel:.0f}"' if rel != 1 else ""
+        tspans.append(f'<tspan dy="{dy - dy_prev}"{est}{tam_t}>{t}</tspan>')
+        dy_prev = dy
+    return (f'<text x="{x}" y="{y}" font-size="{tam}" fill="{color}" text-anchor="{ancla}" dominant-baseline="middle" '
+            f'font-family="{MATE}">{"".join(tspans)}</text>')
+
+
+def html_mecanismo_atencion():
+    """
+    Diapositiva animada (con fragmentos de reveal.js) del mecanismo de atención con «el dinero del banco»:
+      0. la ecuación y los vectores x de cada palabra
+      1. cada x da tres vectores: consulta q, clave k y valor v
+      2. se resalta QKᵀ: la cuadrícula de puntajes q · k
+      3. se resalta softmax(QKᵀ/√d_k): aparece el mapa de atención (fila por fila)
+      4. se resalta V: la fila de «banco» del mapa mezcla los valores → banco′
+    """
+    p = []
+    # ---------------- la ecuación (con los rectángulos de resaltado debajo del texto)
+    p.append(_frag(f'<rect x="806" y="16" width="70" height="46" rx="8" fill="{CHICLE}" stroke="{CORAL}" stroke-width="3"/>',
+                   2, "fragment current-visible"))
+    p.append(_frag(f'<rect x="616" y="6" width="292" height="122" rx="12" fill="{ARTICO}" stroke="{ZAFIRO}" stroke-width="3"/>', 3))
+    p.append(_frag(f'<rect x="916" y="38" width="48" height="62" rx="8" fill="{CHICLE}" stroke="{CORAL}" stroke-width="3"/>', 4))
+    p.append(_mate(600, 70, [("Atención(", False, 0, 1), ("Q", True, 0, 1), (", ", False, 0, 1), ("K", True, 0, 1),
+                             (", ", False, 0, 1), ("V", True, 0, 1), (") =", False, 0, 1)], 44, "end"))
+    p.append(_mate(626, 70, [("softmax", False, 0, 1)], 44, "start"))
+    p.append(_mate(782, 66, [("(", False, 0, 1)], 96))
+    p.append(_mate(841, 40, [("QK", True, 0, 1), ("T", False, -14, 0.62)], 40))
+    p.append(f'<line x1="806" y1="68" x2="876" y2="68" stroke="{PAVO_REAL}" stroke-width="2.5"/>')
+    p.append(_mate(830, 100, [("√", False, 0, 1)], 36))
+    p.append(f'<line x1="842" y1="82" x2="874" y2="82" stroke="{PAVO_REAL}" stroke-width="2"/>')
+    p.append(_mate(856, 100, [("d", True, 0, 1), ("k", True, 8, 0.62)], 36))
+    p.append(_mate(898, 66, [(")", False, 0, 1)], 96))
+    p.append(_mate(940, 70, [("V", True, 0, 1)], 44))
+
+    # ---------------- izquierda: las palabras y sus vectores
+    xs = [110, 255, 400, 545]
+    p.append(_mate(40, 262, [("x", True, 0, 1)], 38))
+    for cx, w in zip(xs, FRASE):
+        p.append(chip(cx, 172, w, COLOR_PALABRA[w], 24, 46))
+        p.append(vector(cx - 15, 202, color_vector(w), X_EMB[w]))
+    p.append(texto(40, 300, "vector", 16, GRIS))
+    # paso 1: q, k, v de cada palabra
+    paso1 = []
+    for cx, w in zip(xs, FRASE):
+        for dx, nombre, vals in [(-35, "q", Q_VEC[w]), (0, "k", K_VEC[w]), (35, "v", V_VEC[w])]:
+            paso1.append(flecha(cx, 328, cx + dx * 0.9, 362, GRIS, 2.5))
+            paso1.append(vector(cx + dx - 15, 370, color_vector(w), vals))
+            paso1.append(_mate(cx + dx, 506, [(nombre, True, 0, 1)], 28))
+    definiciones = [("q", "Q", "consulta: ¿qué estoy buscando?"), ("k", "K", "clave: ¿qué ofrezco?"),
+                    ("v", "V", "valor: ¿qué información paso?")]
+    for k, (v, M, desc) in enumerate(definiciones):
+        y = 562 + k * 40
+        paso1.append(_mate(30, y, [(v, True, 0, 1), (" = ", False, 0, 1), ("W", True, 0, 1), (M, False, 7, 0.62),
+                                   (" x", True, 0, 1)], 28, "start"))
+        paso1.append(texto(170, y, desc, 24, PAVO_REAL, 400, "start"))
+    paso1.append(_mate(30, 684, [("W", True, 0, 1), ("Q", False, 6, 0.62), (", ", False, 0, 1), ("W", True, 0, 1), ("K", False, 6, 0.62),
+                                 (", ", False, 0, 1), ("W", True, 0, 1), ("V", False, 6, 0.62), (":", False, 0, 1)], 22, "start", GRIS))
+    paso1.append(texto(150, 684, "matrices aprendidas, las mismas para todas las palabras", 19, GRIS, 400, "start"))
+    p.append(_frag("".join(paso1), 1))
+
+    # ---------------- derecha: Q (filas) × Kᵀ (columnas) → puntajes → mapa de atención
+    g0x, g0y, c = 905, 250, 66
+    centro_col = [g0x + j * c + c / 2 for j in range(4)]
+    centro_fila = [g0y + i * c + c / 2 for i in range(4)]
+    cab = [_mate(888, 196, [("K", True, 0, 1), ("T", False, -12, 0.62)], 30, "end"),
+           _mate(852, 232, [("Q", True, 0, 1)], 30)]
+    for j, w in enumerate(FRASE):
+        cab.append(texto(centro_col[j], 146, w, 20, PAVO_REAL, 600))
+        cab.append(vector(centro_col[j] - 11, 160, color_vector(w), K_VEC[w], celda=20, ancho=22))
+    for i, w in enumerate(FRASE):
+        cab.append(texto(800, centro_fila[i], w, 20, PAVO_REAL, 600, "end"))
+        cab.append(vector_h(812, centro_fila[i] - 11, color_vector(w), Q_VEC[w]))
+    p.append(_frag("".join(cab), 2))
+    # paso 2: puntajes q · k (solo mientras es el paso actual)
+    punt = []
+    for i in range(4):
+        for j in range(4):
+            punt.append(f'<rect x="{g0x + j * c + 2}" y="{g0y + i * c + 2}" width="{c - 4}" height="{c - 4}" rx="6" fill="white" '
+                        f'stroke="{ARTICO}" stroke-width="2"/>')
+            punt.append(texto(centro_col[j], centro_fila[i], str(PUNTAJES[i][j]), 26, PAVO_REAL, 600))
+    fb, cd = 3, 1                                   # la casilla (banco, dinero)
+    punt.append(f'<rect x="{g0x + cd * c}" y="{g0y + fb * c}" width="{c}" height="{c}" rx="8" fill="none" '
+                f'stroke="{CORAL_OSCURO}" stroke-width="4"/>')
+    punt.append(f'<rect x="{808}" y="{centro_fila[fb] - 15}" width="88" height="30" rx="6" fill="none" stroke="{CORAL_OSCURO}" stroke-width="3"/>')
+    punt.append(f'<rect x="{centro_col[cd] - 15}" y="156" width="30" height="88" rx="6" fill="none" stroke="{CORAL_OSCURO}" stroke-width="3"/>')
+    xt = 1200
+    punt.append(texto(xt, 262, "Puntajes  QKᵀ", 24, ABETO, 700, "start"))
+    for k, linea in enumerate(["cada casilla = q · k", "(q de la palabra de la fila,", " k de la de la columna)"]):
+        punt.append(texto(xt, 300 + k * 30, linea, 21, PAVO_REAL, 400, "start"))
+    punt.append(texto(xt, 410, "q(banco) · k(dinero) = 7", 21, CORAL_OSCURO, 700, "start"))
+    for k, linea in enumerate(["puntaje alto: lo que busca", "«banco» se parece a lo", "que ofrece «dinero»"]):
+        punt.append(texto(xt, 442 + k * 30, linea, 21, PAVO_REAL, 400, "start"))
+    p.append(_frag("".join(punt), 2, "fragment current-visible"))
+    # paso 3: el mapa de atención aparece fila por fila
+    for i in range(4):
+        for j in range(4):
+            v = ATENCION[i][j]
+            celda = (f'<rect x="{g0x + j * c + 2}" y="{g0y + i * c + 2}" width="{c - 4}" height="{c - 4}" rx="6" '
+                     f'fill="{escala_secuencial(v)}"/>')
+            if v > 0:
+                celda += texto(centro_col[j], centro_fila[i], f"{v:.1f}", 24, "white" if v > 0.45 else PAVO_REAL, 700)
+            p.append(_frag(celda, 3, estilo=f"transition-delay: {150 + i * 260 + j * 70}ms"))
+    mapa = [texto(xt, 262, "Mapa de atención  A", 24, ABETO, 700, "start")]
+    for k, linea in enumerate(["÷ √dₖ (aquí √4 = 2) y softmax", "en cada fila: pesos entre", "0 y 1 que suman 1"]):
+        mapa.append(texto(xt, 300 + k * 30, linea, 21, PAVO_REAL, 400, "start"))
+    mapa.append(texto(xt, 410, "fila «banco»:", 21, CORAL_OSCURO, 700, "start"))
+    mapa.append(texto(xt, 442, "(1, 7, 1, 8) ÷ 2 → softmax", 21, PAVO_REAL, 400, "start"))
+    mapa.append(texto(xt, 472, "→ (0, 0.4, 0, 0.6)", 21, PAVO_REAL, 700, "start"))
+    mapa.append(texto(xt, 504, "redondeado; vacío = 0", 18, GRIS, 400, "start", estilo="italic"))
+    p.append(_frag("".join(mapa), 3))
+
+    # ---------------- paso 4: Y = A · V para la fila de «banco»
+    y_mez, yv = 622, 562
+    mez = [f'<rect x="{g0x - 5}" y="{g0y + 3 * c - 5}" width="{4 * c + 10}" height="{c + 10}" rx="10" fill="none" '
+           f'stroke="{CORAL_OSCURO}" stroke-width="5"/>']
+    for cx, w in zip(xs, FRASE):                     # los valores v que se usan, también resaltados a la izquierda
+        if w in ("dinero", "banco"):
+            mez.append(f'<rect x="{cx + 35 - 20}" y="365" width="40" height="128" rx="7" fill="none" stroke="{CORAL_OSCURO}" stroke-width="3"/>')
+    mez.append(texto(890, y_mez, "banco′ =", 28, PAVO_REAL, 700, "end"))
+    for peso, w, xv, xpeso in [(0.4, "dinero", 992, 985), (0.6, "banco", 1130, 1123)]:
+        mez.append(texto(xpeso, y_mez, f"{peso:.1f} ×", 28, CORAL_OSCURO, 700, "end"))
+        mez.append(vector(xv, yv, color_vector(w), V_VEC[w]))
+        mez.append(_mate(xv + 15, 704, [("v", True, 0, 1), (w, False, 6, 0.75)], 24))
+        col = centro_col[FRASE.index(w)]
+        mez.append(flecha(col, g0y + 4 * c + 8, xpeso - 30, y_mez - 26, CORAL_OSCURO, 2.5, "6 5"))
+    mez.append(texto(1043, y_mez, "+", 30, GRIS, 700))
+    mez.append(texto(1190, y_mez, "=", 30, PAVO_REAL, 700))
+    mez.append(vector_mezcla(1215, yv, [color_vector(w) for w in FRASE], ATENCION[3], n=4))
+    mez.append(texto(1237, 704, "banco′", 22, CORAL_OSCURO, 700))
+    mez.append(icono("edificio", 1282, 572, 70, CORAL_OSCURO))
+    mez.append(texto(1317, 650, "institución", 18, GRIS))
+    mez.append(texto(1317, 674, "financiera", 18, GRIS))
+    mez.append(texto(1100, 738, "Y = A · V: cada fila del mapa dice cuánto tomar del valor v de cada palabra", 20, GRIS))
+    p.append(_frag("".join(mez), 4))
+    return ('<div class="mecanismo-atencion">'
+            + svg(1500, 750, "".join(p), "diagrama-svg", vista="0 0 1500 750") + "</div>")
 
 
 # ---------------------------------------------------------------- «cada palabra absorbe información de su contexto»
@@ -199,7 +355,7 @@ def _fila_absorbe(palabras, iconos, mezclas):
         if mezclas and w in mezclas:
             segs = "".join(f'<span class="seg tok-{q if q in ("banco", "parque", "dinero") else "func"}">'
                            f'{"" if k == 0 else "+ "}{peso} {q}</span>' for k, (peso, q) in enumerate(mezclas[w]))
-            ficha = f'<span class="tok tok-mezcla">{segs}<span class="seg tok-func">+ …</span></span>'
+            ficha = f'<span class="tok tok-mezcla">{segs}</span>'
         else:
             clase = w if w in ("banco", "parque", "dinero") else "func"
             ficha = f'<span class="tok tok-{clase}">{w}</span>'
@@ -213,10 +369,10 @@ def html_absorbe():
     ejemplos = [
         (["el", "banco", "del", "parque"],
          (None, "?", None, "parque"), (None, "banca", None, "parque"),
-         {"banco": [("0.5", "banco"), ("0.4", "parque")], "parque": [("0.6", "parque"), ("0.3", "banco")]}),
+         {"banco": [("0.6", "banco"), ("0.4", "parque")], "parque": [("0.7", "parque"), ("0.3", "banco")]}),
         (["el", "dinero", "del", "banco"],
          (None, "billete", None, "?"), (None, "billete", None, "edificio"),
-         {"dinero": [("0.6", "dinero"), ("0.3", "banco")], "banco": [("0.5", "banco"), ("0.4", "dinero")]}),
+         {"dinero": [("0.7", "dinero"), ("0.3", "banco")], "banco": [("0.6", "banco"), ("0.4", "dinero")]}),
     ]
     bloques = []
     for palabras, ic_antes, ic_despues, mezclas in ejemplos:
@@ -308,10 +464,6 @@ def panel_embeddings():
     return svg(900, 560, "".join(p))
 
 
-def panel_atencion():
-    return svg_mezcla_atencion(con_mapa=False)
-
-
 def panel_suma():
     p = []
     y = 120
@@ -384,7 +536,7 @@ def panel_p():
     return svg(900, 580, "".join(p))
 
 
-def html_transformer_interactivo():
+def html_transformer_interactivo(ident="transformer-interactivo"):
     paneles = [("tokens", "Tokens de entrada", panel_tokens()),
                ("embeddings", "Embeddings + posición", panel_embeddings()),
                ("atencion", "Atención: «banco» toma información de «dinero»", panel_atencion()),
@@ -395,12 +547,12 @@ def html_transformer_interactivo():
     divs = ['<div class="panel activo" data-panel="inicio"><div class="pista">← Pasen el ratón (o hagan clic) sobre cada bloque</div></div>']
     divs += [f'<div class="panel" data-panel="{k}"><div class="titulo-panel">{t}</div>{s}</div>' for k, t, s in paneles]
     return (
-        '<div class="transformer-interactivo" id="transformer-interactivo">'
+        f'<div class="transformer-interactivo" id="{ident}">'
         f'<div class="arquitectura">{svg_arquitectura(True, 470, 655)}</div>'
         f'<div class="paneles">{"".join(divs)}</div></div>'
         """<script>
         (function () {
-          const raiz = document.getElementById('transformer-interactivo');
+          const raiz = document.getElementById('""" + ident + """');
           const bloques = raiz.querySelectorAll('.bloque');
           const paneles = raiz.querySelectorAll('.panel');
           function mostrar(nombre) {

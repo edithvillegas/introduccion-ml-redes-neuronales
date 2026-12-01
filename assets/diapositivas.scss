@@ -399,6 +399,12 @@ $presentation-title-slide-text-align: left;
   .palabra-absorbe.angosta { width: 3.6em; }
   .palabra-absorbe.ancha { width: 10.4em; }
   svg.arquitectura-svg { display: block; margin: 0 auto; }
+
+  // «El mecanismo de atención»: fragmentos dentro del SVG; el mapa aparece casilla por casilla
+  // (cada casilla lleva su propio transition-delay en línea)
+  .mecanismo-atencion { margin-top: -0.3em; }
+  .mecanismo-atencion svg { width: 100%; height: auto; max-height: 760px; }
+  .mecanismo-atencion .fragment { transition: opacity 0.45s ease, visibility 0.45s ease; }
   svg.icono-palabra { width: 150px; height: 64px; overflow: visible; }
 
   // Diagrama interactivo del transformer
